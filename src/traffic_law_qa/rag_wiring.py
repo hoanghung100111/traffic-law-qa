@@ -126,6 +126,7 @@ def build_retriever_use_case(
         corpus = JsonlCorpusLoader(
             settings.paths.law_chunks_path,
             settings.paths.decree_chunks_path,
+            ocr_replacements=settings.lexicon.ocr_normalizations,
         ).load_all()
         graph = LegalReferenceGraph.from_corpus(corpus)
         lookup = InMemoryCorpusLookupAdapter(corpus)

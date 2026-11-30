@@ -29,6 +29,8 @@ jobs:
         run: uv run --no-sync ruff format --check .
       - name: Strict static typing with Mypy
         run: uv run --no-sync mypy src
+      - name: Enforce DataOps corpus & referential integrity gate
+        run: uv run --no-sync traffic-law-qa dataops-audit
       - name: Run unit, architecture, security, integration tests with coverage
         run: uv run --no-sync pytest --cov=traffic_law_qa --cov-fail-under=80
 

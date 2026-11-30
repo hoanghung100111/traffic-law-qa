@@ -96,6 +96,8 @@ Change models, thresholds, or backing services via `configs/*.toml` or environme
 ### Public & Operational Endpoints
 - `GET /health` — Liveness check (`{"status": "ok"}`).
 - `GET /ready` — Readiness probe (`{"status": "ready"}`).
+- `GET /metrics` — Native **Prometheus Exposition Format** counters, latency quantiles, SRE error-budget burn rates, and RAG zero-citation drift gauge.
+- `GET /ops/diagnostics` — **SRE Multi-Window Burn-Rate & RCACopilot Incident Triage JSON** (`HEALTHY | TICKET | PAGE`, fault localization, and redacted runbook actions).
 - `POST /query` — Grounded Vietnamese traffic law QA with per-stage latency breakdown:
 
 ```json
@@ -151,6 +153,10 @@ uv run traffic-law-qa latency --url http://127.0.0.1:8000/query --count 30 --con
 uv run traffic-law-qa eval --gateway-url http://127.0.0.1:8000 --output data/eval_results.json
 uv run traffic-law-qa check-gate data/eval_results.json data/baseline_results.json
 uv run traffic-law-qa ablation
+
+# 7. Run DataOps corpus hygiene audit & MLOps multi-metric promotion gate (see ADR-0004)
+uv run traffic-law-qa dataops-audit
+uv run traffic-law-qa mlops-gate
 ```
 
 ### Empirical Accuracy & Tail-Latency Ablation (`837` Real Legal Chunks)

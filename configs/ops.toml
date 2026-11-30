@@ -1,0 +1,30 @@
+# Externalized DataOps, MLOps, SRE Multi-Burn-Rate SLO, AIOps thresholds
+
+[dataops]
+min_law_chunks = 400
+min_decree_chunks = 300
+min_decree_fine_coverage_ratio = 0.40
+max_unresolved_reference_ratio = 0.05
+min_chunk_chars = 20
+max_chunk_chars = 12000
+
+[mlops_gate]
+min_recall_at_5 = 0.80
+min_mrr_at_5 = 0.60
+min_ndcg_at_5 = 0.65
+min_grounding_score = 0.88
+max_retrieval_p95_ms = 500.0
+bootstrap_resamples = 200
+random_seed = 42
+
+[slo]
+availability_target = 0.99
+latency_target = 0.95
+latency_threshold_ms = 2500.0
+long_window_seconds = 3600
+short_window_seconds = 300
+page_burn_rate = 14.4
+ticket_burn_rate = 3.0
+max_zero_citation_drift_ratio = 0.25
+max_rate_limited_ratio = 0.20
+minimum_requests_for_alert = 5

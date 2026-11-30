@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +15,15 @@ from traffic_law_qa.domain.exceptions import ValidationError
 class JsonlCorpusLoader:
     """Streams Vietnamese traffic-law statute or decree JSONL resource files."""
 
-    def __init__(self, law_path: Path, decree_path: Path) -> None:
+    def __init__(
+        self,
+        law_path: Path,
+        decree_path: Path,
+        ocr_replacements: Mapping[str, str] | None = None,
+    ) -> None:
         self._law_path = law_path
         self._decree_path = decree_path
+        self._ocr_replacements = dict(ocr_replacements) if ocr_replacements else None
 
     def load_all(self) -> list[CorpusChunk]:
         """Read, normalize, validate all statute plus decree chunks."""
@@ -35,6 +43,17 @@ class JsonlCorpusLoader:
                     except json.JSONDecodeError as exc:
                         raise ValidationError(f"Invalid JSON at {path}:{line_no}") from exc
                     chunk = normalizer(raw)
+                    if self._ocr_replacements:
+                        clean_text = CorpusNormalizer.sanitize_ocr_text(
+                            chunk.text, self._ocr_replacements
+                        )
+                        if clean_text != chunk.text:
+                            payload = {
+                                **chunk.payload,
+                                "text": clean_text,
+                                "text_preview": clean_text[:200],
+                            }
+                            chunk = replace(chunk, text=clean_text, payload=payload)
                     if chunk.chunk_id in seen:
                         raise ValidationError(f"Duplicate chunk ID: {chunk.chunk_id}")
                     seen.add(chunk.chunk_id)

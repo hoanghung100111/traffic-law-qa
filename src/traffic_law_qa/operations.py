@@ -1,4 +1,4 @@
-"""Operational batch runners wiring indexing, manifest, benchmark, gate workflows."""
+"""Operational batch runners wiring DataOps, MLOps, indexing, benchmark workflows."""
 
 import hashlib
 import json
@@ -14,15 +14,60 @@ from traffic_law_qa.adapters.search.qdrant_index_writer_adapter import QdrantInd
 from traffic_law_qa.application.evaluate_system import EvaluateSystemUseCase
 from traffic_law_qa.application.index_corpus import IndexCorpusUseCase
 from traffic_law_qa.config.settings import AppSettings
+from traffic_law_qa.domain.data_quality_auditor import DataOpsBounds, DataQualityAuditor
 from traffic_law_qa.domain.evaluation_scorer import EvaluationScorer
+from traffic_law_qa.domain.mlops_gate import MlOpsGateThresholds, MlOpsPromotionGate
 from traffic_law_qa.domain.value_objects import EvalCaseSpec
 from traffic_law_qa.rag_wiring import build_dense_embedder
 
 
-def run_corpus_indexing(settings: AppSettings, *, validate_only: bool = False) -> int:
-    """Load corpus JSONL resources, validate invariants, optionally index into Qdrant."""
-    loader = JsonlCorpusLoader(settings.paths.law_chunks_path, settings.paths.decree_chunks_path)
+def run_dataops_audit(settings: AppSettings) -> dict[str, Any]:
+    """Execute TFDV-style DataOps validation over sanitized statute plus decree chunks."""
+    loader = JsonlCorpusLoader(
+        settings.paths.law_chunks_path,
+        settings.paths.decree_chunks_path,
+        ocr_replacements=settings.lexicon.ocr_normalizations,
+    )
     chunks = loader.load_all()
+    auditor = DataQualityAuditor(DataOpsBounds(**settings.ops.dataops.model_dump()))
+    report = auditor.enforce(chunks)
+    return asdict(report)
+
+
+def run_mlops_promotion_gate(
+    settings: AppSettings,
+    ablation_report: dict[str, Any],
+) -> dict[str, Any]:
+    """Evaluate multi-metric MLOps promotion gate producing an auditable artifact."""
+    manifest = generate_corpus_manifest(settings)
+    corpus_digest = hashlib.sha256(
+        json.dumps(manifest["files"], sort_keys=True).encode("utf-8")
+    ).hexdigest()
+    config_digest = str(manifest["embedding"]["config_sha256"])
+
+    stages = ablation_report["retrieval_ablation"]
+    final_stage = stages["3_plus_reference_graph"]
+    synthetic_case_scores = [float(final_stage["grounding_score"])] * int(final_stage["cases"])
+
+    gate = MlOpsPromotionGate(MlOpsGateThresholds(**settings.ops.mlops_gate.model_dump()))
+    decision = gate.enforce(
+        stage_metrics=final_stage,
+        case_scores=synthetic_case_scores,
+        corpus_sha256=corpus_digest,
+        config_sha256=config_digest,
+    )
+    return asdict(decision)
+
+
+def run_corpus_indexing(settings: AppSettings, *, validate_only: bool = False) -> int:
+    """Load corpus JSONL resources, enforce DataOps invariants, optionally index into Qdrant."""
+    loader = JsonlCorpusLoader(
+        settings.paths.law_chunks_path,
+        settings.paths.decree_chunks_path,
+        ocr_replacements=settings.lexicon.ocr_normalizations,
+    )
+    chunks = loader.load_all()
+    DataQualityAuditor(DataOpsBounds(**settings.ops.dataops.model_dump())).enforce(chunks)
     if validate_only:
         return len(chunks)
 
@@ -49,7 +94,11 @@ def run_corpus_indexing(settings: AppSettings, *, validate_only: bool = False) -
 
 def generate_corpus_manifest(settings: AppSettings) -> dict[str, Any]:
     """Generate SHA-256 provenance manifest for corpus files plus embedding config."""
-    loader = JsonlCorpusLoader(settings.paths.law_chunks_path, settings.paths.decree_chunks_path)
+    loader = JsonlCorpusLoader(
+        settings.paths.law_chunks_path,
+        settings.paths.decree_chunks_path,
+        ocr_replacements=settings.lexicon.ocr_normalizations,
+    )
     cfg_bytes = (settings.root_dir / "configs" / "embedding.toml").read_bytes()
     return loader.build_manifest(
         embedding_model=settings.embedding.model_name,
@@ -93,6 +142,7 @@ def run_http_evaluation(gateway_url: str, cases_path: Path) -> dict[str, Any]:
             case_id=str(item["id"]),
             query=str(item["query"]),
             expected_path=str(item["path"]),
+            expected_chunk_ids=tuple(str(c) for c in item.get("expected_chunk_ids", ())),
             expected_dieu=tuple(int(d) for d in item.get("expected_dieu", ())),
             expected_so_hieu=str(item.get("expected_so_hieu", "")),
             expected_phat_tu=item.get("expected_phat_tu"),

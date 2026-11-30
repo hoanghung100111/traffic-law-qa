@@ -42,6 +42,9 @@ class SettingsLoader:
         default_lexicon = self._root / "configs" / "legal_lexicon.toml"
         lexicon_raw = self._read_toml(lexicon_file if lexicon_file.is_file() else default_lexicon)
         classifier_raw = self._read_toml(self._configs_dir / "classifier.toml")
+        ops_file = self._configs_dir / "ops.toml"
+        default_ops = self._root / "configs" / "ops.toml"
+        ops_raw = self._read_toml(ops_file if ops_file.is_file() else default_ops)
         eval_gate_raw = self._read_json(self._configs_dir / "eval_gate.json")
 
         paths_cfg = dict(app_raw["paths"])
@@ -155,6 +158,7 @@ class SettingsLoader:
                 "classifier": classifier_raw,
                 "responses": responses_raw,
                 "eval_gate": eval_gate_raw,
+                "ops": ops_raw,
                 "prompts": prompts,
             }
         )

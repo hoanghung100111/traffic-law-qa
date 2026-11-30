@@ -6,6 +6,7 @@ from traffic_law_qa.adapters.cache.memory_cache_adapter import MemoryCacheAdapte
 from traffic_law_qa.adapters.http.app_factory import create_http_app
 from traffic_law_qa.adapters.http.chat_router import build_chat_router
 from traffic_law_qa.adapters.http.internal_routers import build_internal_router
+from traffic_law_qa.adapters.http.ops_router import build_ops_router
 from traffic_law_qa.adapters.http.query_router import build_query_router
 from traffic_law_qa.adapters.llm.langgraph_agent_adapter import LangGraphAgentAdapter
 from traffic_law_qa.adapters.persistence.sqlite_chat_repository import SqliteChatRepository
@@ -18,8 +19,10 @@ from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
 from traffic_law_qa.domain.entities import RetrievedChunk
 from traffic_law_qa.domain.exceptions import AuthenticationError
+from traffic_law_qa.domain.incident_diagnostician import SloPolicy
 from traffic_law_qa.domain.query_classifier import QueryClassifier
 from traffic_law_qa.domain.source_router import SourceRouter
+from traffic_law_qa.domain.telemetry_aggregator import TelemetryAggregator
 from traffic_law_qa.domain.value_objects import LegalSource, SparseQuery
 
 
@@ -127,6 +130,13 @@ def build_test_container(
         enabled=settings.cache.backend != "disabled",
     )
     formatter = LegalAnswerFormatter(no_chunks_message=settings.responses.no_chunks_answer)
+    slo_cfg = settings.ops.slo
+    slo_policy = SloPolicy(**slo_cfg.model_dump())
+    telemetry = TelemetryAggregator(
+        long_window_seconds=slo_cfg.long_window_seconds,
+        short_window_seconds=slo_cfg.short_window_seconds,
+        latency_threshold_ms=slo_cfg.latency_threshold_ms,
+    )
     answer_uc = AnswerQueryUseCase(
         cache=cache,
         classifier=classifier,
@@ -136,6 +146,7 @@ def build_test_container(
         formatter=formatter,
         out_of_scope_answer=settings.responses.out_of_scope_answer,
         max_query_length=settings.server.max_query_length,
+        telemetry=telemetry,
     )
     chat_repo = SqliteChatRepository(
         db_path=settings.database.sqlite_path,
@@ -167,6 +178,7 @@ def build_test_container(
             chat_limit_per_window=settings.security.chat_rate_limit_per_minute,
             rate_window_seconds=settings.security.rate_limit_window_seconds,
         ),
+        build_ops_router(telemetry=telemetry, slo_policy=slo_policy),
         build_internal_router(embedder=dense, retriever=retriever_uc, agent=agent),
     ]
     app = create_http_app(
@@ -175,5 +187,6 @@ def build_test_container(
         cors_origins=settings.server.cors_origins,
         max_body_bytes=settings.server.request_body_limit_bytes,
         web_dir=settings.paths.web_dir,
+        telemetry=telemetry,
     )
     return ApplicationContainer(http_app=app, answer_use_case=answer_uc)

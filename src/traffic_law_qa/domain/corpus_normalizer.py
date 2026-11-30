@@ -16,6 +16,19 @@ class CorpusNormalizer:
         """Compute deterministic 63-bit integer ID unaffected by hash randomization."""
         return int(hashlib.md5(chunk_id.encode("utf-8")).hexdigest(), 16) % (2**63)
 
+    @staticmethod
+    def sanitize_ocr_text(text: str, replacements: Mapping[str, str] | None = None) -> str:
+        """Repair systematic OCR corruption patterns inside legal provision text."""
+        import unicodedata
+
+        cleaned = unicodedata.normalize("NFC", text)
+        if not replacements:
+            return cleaned
+        for corrupted, canonical in replacements.items():
+            if corrupted in cleaned:
+                cleaned = cleaned.replace(corrupted, canonical)
+        return cleaned
+
     @classmethod
     def normalize_law_record(cls, raw: Mapping[str, Any]) -> CorpusChunk:
         """Transform a raw statute record into a normalized CorpusChunk."""

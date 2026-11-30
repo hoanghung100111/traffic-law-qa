@@ -13,6 +13,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from traffic_law_qa.ports.telemetry_port import TelemetryPort
+
 REQUEST_ID_HEADER = "X-Request-Id"
 VALID_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 _request_id_ctx: contextvars.ContextVar[str | None] = contextvars.ContextVar(
@@ -37,9 +39,15 @@ def inject_outbound_request_id(request: httpx.Request) -> None:
 class SecurityTelemetryMiddleware(BaseHTTPMiddleware):
     """Applies body limits, correlation IDs, security headers, structured JSON logs."""
 
-    def __init__(self, app: object, max_body_bytes: int = 16384) -> None:
+    def __init__(
+        self,
+        app: object,
+        max_body_bytes: int = 16384,
+        telemetry: TelemetryPort | None = None,
+    ) -> None:
         super().__init__(app)  # type: ignore[arg-type]
         self._max_body = max_body_bytes
+        self._telemetry = telemetry
 
     async def dispatch(
         self,
@@ -67,6 +75,8 @@ class SecurityTelemetryMiddleware(BaseHTTPMiddleware):
             elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
             route = request.scope.get("route")
             route_path = getattr(route, "path", request.url.path)
+            if self._telemetry is not None and route_path not in ("/metrics", "/ops/diagnostics"):
+                self._telemetry.record_http_request(status_code=status_code, duration_ms=elapsed_ms)
             logger.info(
                 json.dumps(
                     {

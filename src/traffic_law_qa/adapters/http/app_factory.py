@@ -19,6 +19,7 @@ from traffic_law_qa.domain.exceptions import (
     RateLimitError,
     ValidationError,
 )
+from traffic_law_qa.ports.telemetry_port import TelemetryPort
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ def create_http_app(
     max_body_bytes: int = 16384,
     web_dir: Path | None = None,
     on_shutdown: Callable[[], None] | None = None,
+    telemetry: TelemetryPort | None = None,
 ) -> FastAPI:
     """Construct hardened FastAPI application mapping domain errors to safe HTTP codes."""
 
@@ -48,7 +50,11 @@ def create_http_app(
         redoc_url=None,
         lifespan=lifespan,
     )
-    app.add_middleware(SecurityTelemetryMiddleware, max_body_bytes=max_body_bytes)
+    app.add_middleware(
+        SecurityTelemetryMiddleware,
+        max_body_bytes=max_body_bytes,
+        telemetry=telemetry,
+    )
     if cors_origins:
         app.add_middleware(
             CORSMiddleware,

@@ -13,6 +13,7 @@ from traffic_law_qa.ports.cache_port import AnswerCachePort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
 from traffic_law_qa.ports.llm_port import LegalAgentPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
+from traffic_law_qa.ports.telemetry_port import TelemetryPort
 
 
 class AnswerQueryUseCase:
@@ -29,6 +30,7 @@ class AnswerQueryUseCase:
         out_of_scope_answer: str,
         max_query_length: int = 2000,
         query_analyzer: LegalQueryAnalyzer | None = None,
+        telemetry: TelemetryPort | None = None,
     ) -> None:
         self._cache = cache
         self._classifier = classifier
@@ -39,6 +41,7 @@ class AnswerQueryUseCase:
         self._out_of_scope = out_of_scope_answer
         self._max_query_length = max_query_length
         self._analyzer = query_analyzer
+        self._telemetry = telemetry
 
     def execute(self, query: str, *, use_cache: bool = True) -> Answer:
         """Process a legal question returning a grounded Answer with stage timings."""
@@ -57,12 +60,20 @@ class AnswerQueryUseCase:
             cache_ms = round((time.perf_counter() - cache_start) * 1000, 3)
             if cached is not None:
                 total_ms = round((time.perf_counter() - start_total) * 1000, 3)
-                return replace(
+                hit_answer = replace(
                     cached,
                     query=cleaned,
                     cache_hit=True,
                     timings=StageTimings(cache_ms=cache_ms, total_ms=total_ms),
                 )
+                if self._telemetry is not None:
+                    self._telemetry.record_rag_outcome(
+                        hit_answer.query_class,
+                        True,
+                        len(hit_answer.citations),
+                        hit_answer.timings,
+                    )
+                return hit_answer
 
         classify_start = time.perf_counter()
         query_class = self._classifier.classify_by_keywords(cleaned)
@@ -73,15 +84,18 @@ class AnswerQueryUseCase:
 
         if query_class == QueryClass.OUT_OF_SCOPE:
             total_ms = round((time.perf_counter() - start_total) * 1000, 3)
+            oos_timings = StageTimings(
+                cache_ms=cache_ms,
+                classify_ms=classify_ms,
+                total_ms=total_ms,
+            )
+            if self._telemetry is not None:
+                self._telemetry.record_rag_outcome(query_class, False, 0, oos_timings)
             return Answer(
                 query=cleaned,
                 answer=self._out_of_scope,
                 query_class=query_class,
-                timings=StageTimings(
-                    cache_ms=cache_ms,
-                    classify_ms=classify_ms,
-                    total_ms=total_ms,
-                ),
+                timings=oos_timings,
             )
 
         retrieve_ms = 0.0
@@ -125,4 +139,11 @@ class AnswerQueryUseCase:
         )
         if use_cache and should_cache:
             self._cache.put(cache_key, final_answer)
+        if self._telemetry is not None:
+            self._telemetry.record_rag_outcome(
+                final_answer.query_class,
+                False,
+                len(final_answer.citations),
+                final_answer.timings,
+            )
         return final_answer

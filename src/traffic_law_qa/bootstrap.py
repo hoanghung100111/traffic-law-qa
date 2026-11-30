@@ -16,6 +16,7 @@ from traffic_law_qa.adapters.http.app_factory import create_http_app
 from traffic_law_qa.adapters.http.chat_router import build_chat_router
 from traffic_law_qa.adapters.http.internal_routers import build_internal_router
 from traffic_law_qa.adapters.http.middleware import inject_outbound_request_id
+from traffic_law_qa.adapters.http.ops_router import build_ops_router
 from traffic_law_qa.adapters.http.query_router import build_query_router
 from traffic_law_qa.adapters.llm.http_downstream_adapters import (
     HttpChunkRetrievalAdapter,
@@ -30,7 +31,9 @@ from traffic_law_qa.application.answer_query import AnswerQueryUseCase
 from traffic_law_qa.application.manage_chat import ManageChatUseCase
 from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
+from traffic_law_qa.domain.incident_diagnostician import SloPolicy
 from traffic_law_qa.domain.query_classifier import QueryClassifier
+from traffic_law_qa.domain.telemetry_aggregator import TelemetryAggregator
 from traffic_law_qa.ports.cache_port import AnswerCachePort
 from traffic_law_qa.ports.chat_port import ChatRepositoryPort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
@@ -159,6 +162,13 @@ def build_production_container(
         prototype_embeddings=dense_port.embed_documents(cls_examples),
         keywords=settings.classifier.keywords,
     )
+    slo_cfg = settings.ops.slo
+    slo_policy = SloPolicy(**slo_cfg.model_dump())
+    telemetry = TelemetryAggregator(
+        long_window_seconds=slo_cfg.long_window_seconds,
+        short_window_seconds=slo_cfg.short_window_seconds,
+        latency_threshold_ms=slo_cfg.latency_threshold_ms,
+    )
     answer_uc = AnswerQueryUseCase(
         cache=_build_cache(settings),
         classifier=classifier,
@@ -169,6 +179,7 @@ def build_production_container(
         out_of_scope_answer=settings.responses.out_of_scope_answer,
         max_query_length=settings.server.max_query_length,
         query_analyzer=analyzer,
+        telemetry=telemetry,
     )
     chat_uc = ManageChatUseCase(
         repository=_build_chat_repository(settings),
@@ -190,6 +201,7 @@ def build_production_container(
             chat_limit_per_window=settings.security.chat_rate_limit_per_minute,
             rate_window_seconds=settings.security.rate_limit_window_seconds,
         ),
+        build_ops_router(telemetry=telemetry, slo_policy=slo_policy),
         *internal_routers,
     ]
 
@@ -204,6 +216,7 @@ def build_production_container(
         max_body_bytes=settings.server.request_body_limit_bytes,
         web_dir=settings.paths.web_dir,
         on_shutdown=shutdown_all,
+        telemetry=telemetry,
     )
     return ApplicationContainer(
         http_app=app,

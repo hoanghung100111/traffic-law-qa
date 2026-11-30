@@ -50,6 +50,9 @@ def build_parser() -> argparse.ArgumentParser:
     gate_cmd.add_argument("baseline", type=Path)
 
     sub.add_parser("ablation", help="Run reproducible 4-stage RAG accuracy plus latency ablation")
+    sub.add_parser("dataops-audit", help="Enforce TFDV-style corpus schema, skew, reference audit")
+    mlops_cmd = sub.add_parser("mlops-gate", help="Enforce multi-metric MLOps promotion gate")
+    mlops_cmd.add_argument("--report", type=Path, default=None, help="Optional ablation JSON file")
 
     return parser
 
@@ -111,6 +114,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "ablation":
         report = ablation_runner.run_ablation_benchmark(settings)
         sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        return 0
+
+    if args.command == "dataops-audit":
+        audit_report = operations.run_dataops_audit(settings)
+        sys.stdout.write(json.dumps(audit_report, ensure_ascii=False, indent=2) + "\n")
+        return 0
+
+    if args.command == "mlops-gate":
+        ablation_data = (
+            json.loads(args.report.read_text(encoding="utf-8"))
+            if args.report is not None
+            else ablation_runner.run_ablation_benchmark(settings)
+        )
+        promotion = operations.run_mlops_promotion_gate(settings, ablation_data)
+        sys.stdout.write(json.dumps(promotion, ensure_ascii=False, indent=2) + "\n")
         return 0
 
     return 1
