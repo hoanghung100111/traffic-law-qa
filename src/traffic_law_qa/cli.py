@@ -54,6 +54,16 @@ def build_parser() -> argparse.ArgumentParser:
     mlops_cmd = sub.add_parser("mlops-gate", help="Enforce multi-metric MLOps promotion gate")
     mlops_cmd.add_argument("--report", type=Path, default=None, help="Optional ablation JSON file")
 
+    ocr_cmd = sub.add_parser(
+        "ocr-ingest",
+        help="Transcribe legal PDF or image scans via Baidu Unlimited-OCR into JSONL",
+    )
+    ocr_cmd.add_argument("input_path", type=Path)
+    ocr_cmd.add_argument("--output", type=Path, required=True)
+    ocr_cmd.add_argument("--so-hieu", required=True)
+    ocr_cmd.add_argument("--ten-van-ban", required=True)
+    ocr_cmd.add_argument("--loai-van-ban", choices=("nghi_dinh", "luat"), required=True)
+
     return parser
 
 
@@ -129,6 +139,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         promotion = operations.run_mlops_promotion_gate(settings, ablation_data)
         sys.stdout.write(json.dumps(promotion, ensure_ascii=False, indent=2) + "\n")
+        return 0
+
+    if args.command == "ocr-ingest":
+        ingested = operations.run_ocr_document_ingestion(
+            settings,
+            input_path=args.input_path,
+            output_path=args.output,
+            so_hieu=args.so_hieu,
+            ten_van_ban=args.ten_van_ban,
+            loai_van_ban=args.loai_van_ban,
+        )
+        sys.stdout.write(json.dumps(ingested, ensure_ascii=False, indent=2) + "\n")
         return 0
 
     return 1

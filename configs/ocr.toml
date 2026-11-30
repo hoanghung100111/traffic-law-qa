@@ -1,0 +1,9 @@
+# Baidu Unlimited-OCR / Unlimited-OCR-2 configuration (Qianfan Cloud or local vLLM/SGLang)
+endpoint_url = "https://qianfan.baidubce.com/v2/chat/completions"
+model = "unlimited-ocr-2"
+timeout_seconds = 90.0
+max_output_tokens = 8192
+temperature = 0.0
+max_pages_per_batch = 8
+max_file_bytes = 20971520
+pdf_render_scale = 2.0

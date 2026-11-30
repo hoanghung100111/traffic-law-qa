@@ -8,7 +8,8 @@ Unlike deterministic CRUD APIs, legal RAG systems can fail silently: HTTP endpoi
 
 ## Research Foundations & Architecture Decisions
 
-1. **DataOps — Frozen Schema, Distribution Skew & OCR Hygiene (*Google ML Test Score*, Breck et al.; *TFDV*, MLSys):**
+1. **DataOps — Baidu Unlimited-OCR Ingestion, Frozen Schema, Skew & OCR Hygiene (*Google ML Test Score*, Breck et al.; *TFDV*, MLSys):**
+   - `BaiduUnlimitedOcrAdapter` (`configs/ocr.toml`, compatible with both Baidu Qianfan Cloud `unlimited-ocr-2` and self-hosted `vLLM/SGLang` `baidu/Unlimited-OCR`) transcribes multi-page legal PDF/image scans (`DocumentPageLoaderAdapter` with strict magic-byte verification) into continuous hierarchical Markdown, parsed deterministically by `LegalMarkdownChunker` into provision-level JSONL records (`traffic-law-qa ocr-ingest`).
    - `CorpusNormalizer.sanitize_ocr_text` automatically repairs systematic OCR corruption defined in `configs/legal_lexicon.toml [ocr_normalizations]` (*"nồng độ còn"* → *"nồng độ cồn"*, *"km/⁄h"* → *"km/h"*, *"xử phạt bô sung"* → *"xử phạt bổ sung"*) during ingestion.
    - `DataQualityAuditor` (`traffic-law-qa dataops-audit`, enforced in CI and Cloud Build) verifies statute/decree volume bounds, fine-bracket coverage (`>= 40%`), chunk length ceilings, and cross-reference resolution across all `837` provisions.
 

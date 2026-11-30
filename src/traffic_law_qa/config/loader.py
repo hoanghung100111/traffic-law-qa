@@ -45,6 +45,15 @@ class SettingsLoader:
         ops_file = self._configs_dir / "ops.toml"
         default_ops = self._root / "configs" / "ops.toml"
         ops_raw = self._read_toml(ops_file if ops_file.is_file() else default_ops)
+        ocr_file = self._configs_dir / "ocr.toml"
+        default_ocr = self._root / "configs" / "ocr.toml"
+        ocr_raw = dict(self._read_toml(ocr_file if ocr_file.is_file() else default_ocr))
+        if self._env.get("BAIDU_OCR_ENDPOINT_URL"):
+            ocr_raw["endpoint_url"] = self._env["BAIDU_OCR_ENDPOINT_URL"]
+        if self._env.get("BAIDU_OCR_MODEL"):
+            ocr_raw["model"] = self._env["BAIDU_OCR_MODEL"]
+        if self._env.get("BAIDU_OCR_API_KEY"):
+            ocr_raw["api_key"] = self._env["BAIDU_OCR_API_KEY"]
         eval_gate_raw = self._read_json(self._configs_dir / "eval_gate.json")
 
         paths_cfg = dict(app_raw["paths"])
@@ -54,6 +63,10 @@ class SettingsLoader:
             name: (prompts_dir / "agent" / f"{name}.txt").read_text(encoding="utf-8").strip()
             for name in PROMPT_NAMES
         }
+        ocr_prompt_file = prompts_dir / "ocr_legal_markdown.txt"
+        ocr_prompt = (
+            ocr_prompt_file.read_text(encoding="utf-8").strip() if ocr_prompt_file.is_file() else ""
+        )
 
         server = dict(app_raw["server"])
         if "HOST" in self._env:
@@ -159,6 +172,8 @@ class SettingsLoader:
                 "responses": responses_raw,
                 "eval_gate": eval_gate_raw,
                 "ops": ops_raw,
+                "ocr": ocr_raw,
+                "ocr_prompt": ocr_prompt,
                 "prompts": prompts,
             }
         )

@@ -277,6 +277,24 @@ class OpsSettings(BaseModel):
     slo: SloSettings = Field(default_factory=SloSettings)
 
 
+class OcrSettings(BaseModel):
+    """Baidu Unlimited-OCR / vLLM multimodal document transcription settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    endpoint_url: str = Field(
+        default="https://qianfan.baidubce.com/v2/chat/completions",
+        min_length=1,
+    )
+    model: str = Field(default="unlimited-ocr-2", min_length=1)
+    api_key: str | None = None
+    timeout_seconds: float = Field(default=90.0, gt=0.0, le=600.0)
+    max_output_tokens: int = Field(default=8192, ge=256, le=32768)
+    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+    max_pages_per_batch: int = Field(default=8, ge=1, le=64)
+    max_file_bytes: int = Field(default=20971520, ge=1024, le=104857600)
+    pdf_render_scale: float = Field(default=2.0, ge=1.0, le=4.0)
+
+
 class AppSettings(BaseModel):
     """Root immutable configuration object loaded at startup."""
 
@@ -296,4 +314,6 @@ class AppSettings(BaseModel):
     responses: ResponseTemplatesSettings
     eval_gate: EvalGateSettings
     ops: OpsSettings = Field(default_factory=OpsSettings)
+    ocr: OcrSettings = Field(default_factory=OcrSettings)
+    ocr_prompt: str = ""
     prompts: dict[str, str]

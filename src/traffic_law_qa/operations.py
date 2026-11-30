@@ -4,15 +4,18 @@ import hashlib
 import json
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
 from traffic_law_qa.adapters.embedding.fastembed_sparse_adapter import FastEmbedSparseAdapter
+from traffic_law_qa.adapters.ocr.baidu_unlimited_ocr_adapter import BaiduUnlimitedOcrAdapter
+from traffic_law_qa.adapters.ocr.document_page_loader import DocumentPageLoaderAdapter
 from traffic_law_qa.adapters.persistence.jsonl_corpus_loader import JsonlCorpusLoader
 from traffic_law_qa.adapters.search.qdrant_index_writer_adapter import QdrantIndexWriterAdapter
 from traffic_law_qa.application.evaluate_system import EvaluateSystemUseCase
 from traffic_law_qa.application.index_corpus import IndexCorpusUseCase
+from traffic_law_qa.application.ingest_legal_document import IngestLegalDocumentUseCase
 from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.data_quality_auditor import DataOpsBounds, DataQualityAuditor
 from traffic_law_qa.domain.evaluation_scorer import EvaluationScorer
@@ -32,6 +35,53 @@ def run_dataops_audit(settings: AppSettings) -> dict[str, Any]:
     auditor = DataQualityAuditor(DataOpsBounds(**settings.ops.dataops.model_dump()))
     report = auditor.enforce(chunks)
     return asdict(report)
+
+
+def run_ocr_document_ingestion(
+    settings: AppSettings,
+    *,
+    input_path: Path,
+    output_path: Path,
+    so_hieu: str,
+    ten_van_ban: str,
+    loai_van_ban: Literal["nghi_dinh", "luat"],
+) -> dict[str, Any]:
+    """Ingest PDF or image scans via Baidu Unlimited-OCR into validated JSONL chunks."""
+    ocr_cfg = settings.ocr
+    loader = DocumentPageLoaderAdapter(
+        max_file_bytes=ocr_cfg.max_file_bytes,
+        pdf_render_scale=ocr_cfg.pdf_render_scale,
+    )
+    with httpx.Client(timeout=ocr_cfg.timeout_seconds) as client:
+        ocr_adapter = BaiduUnlimitedOcrAdapter(
+            client=client,
+            endpoint_url=ocr_cfg.endpoint_url,
+            model=ocr_cfg.model,
+            prompt=settings.ocr_prompt,
+            api_key=ocr_cfg.api_key,
+            timeout_seconds=ocr_cfg.timeout_seconds,
+            max_output_tokens=ocr_cfg.max_output_tokens,
+            temperature=ocr_cfg.temperature,
+            max_pages_per_batch=ocr_cfg.max_pages_per_batch,
+        )
+        use_case = IngestLegalDocumentUseCase(
+            page_loader=loader,
+            ocr_engine=ocr_adapter,
+            ocr_replacements=settings.lexicon.ocr_normalizations,
+        )
+        chunks = use_case.ingest_to_jsonl(
+            input_path=input_path,
+            output_path=output_path,
+            so_hieu=so_hieu,
+            ten_van_ban=ten_van_ban,
+            loai_van_ban=loai_van_ban,
+        )
+    return {
+        "ingested_chunks": len(chunks),
+        "so_hieu": so_hieu,
+        "loai_van_ban": loai_van_ban,
+        "output_path": str(output_path),
+    }
 
 
 def run_mlops_promotion_gate(

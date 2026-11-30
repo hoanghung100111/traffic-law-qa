@@ -85,6 +85,7 @@ Change models, thresholds, or backing services via `configs/*.toml` or environme
 | **Legal Lexicon & Boost** | `configs/legal_lexicon.toml`, `configs/retriever.toml` | Configured via externalized TOML tables | Colloquial expansion, vehicle separation (`xe_may` vs `oto` vs `xe_may_chuyen_dung`), reference graph |
 | **Reranking** | `configs/inference.toml`, `configs/retriever.toml` | `RERANKING_ENABLED` (`true` \| `false`), `RERANKER_MODEL_NAME` | Confidence-gated `BAAI/bge-reranker-v2-m3` Cross-Encoder (`fast_exit_margin = 0.25`) |
 | **Hybrid RAG** | `configs/retriever.toml` | `QDRANT_URL`, `QDRANT_KEY`, `QDRANT_COLLECTION`, `SPARSE_MODEL_NAME` | Qdrant Cloud (`Dense Cosine + BM25 IDF` fused via `RRF`) |
+| **Document OCR (DataOps)** | `configs/ocr.toml` | `BAIDU_OCR_ENDPOINT_URL`, `BAIDU_OCR_MODEL`, `BAIDU_OCR_API_KEY` | Baidu **Unlimited-OCR / Unlimited-OCR-2** (Qianfan Cloud or local `vLLM/SGLang`) |
 | **Chat Database** | `configs/app.toml` | `DB_BACKEND` (`postgres` \| `sqlite`), `DATABASE_URL`, `CHAT_DB_PATH` | Cloud SQL / Neon / Supabase PostgreSQL (`psycopg` v3) |
 | **Answer Cache** | `configs/app.toml` | `CACHE_BACKEND` (`redis` \| `memory` \| `disabled`), `REDIS_URL`, `CACHE_VERSION` | Memorystore Redis or per-instance TTL cache (fail-open) |
 | **Security** | `configs/app.toml` | `GOOGLE_CLIENT_ID`, `INTERNAL_AUTH_MODE` (`google` \| `none`), `RATE_LIMIT_ENABLED` | Google OAuth2 ID Token + Sliding-Window Rate Limiter |
@@ -154,7 +155,8 @@ uv run traffic-law-qa eval --gateway-url http://127.0.0.1:8000 --output data/eva
 uv run traffic-law-qa check-gate data/eval_results.json data/baseline_results.json
 uv run traffic-law-qa ablation
 
-# 7. Run DataOps corpus hygiene audit & MLOps multi-metric promotion gate (see ADR-0004)
+# 7. Run DataOps Baidu Unlimited-OCR ingestion, corpus hygiene audit & MLOps gate (see ADR-0004)
+uv run traffic-law-qa ocr-ingest scan_nd168.pdf --so-hieu "168/2024/NĐ-CP" --ten-van-ban "NGHỊ ĐỊNH 168/2024/NĐ-CP" --loai-van-ban nghi_dinh --output data/ingested_nd168.jsonl
 uv run traffic-law-qa dataops-audit
 uv run traffic-law-qa mlops-gate
 ```

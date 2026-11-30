@@ -1,0 +1,5 @@
+Trích xuất chính xác toàn bộ nội dung văn bản pháp luật tiếng Việt trong các trang tài liệu thành định dạng Markdown chuẩn.
+Quy tắc bắt buộc:
+- Giữ nguyên cấu trúc phân cấp: Chương (## Chương ...), Mục (### Mục ...), Điều (### Điều X. Tên điều), Khoản (**1.**, **2.**), Điểm (- **a)**, - **b)**).
+- Giữ chính xác tuyệt đối mọi con số tiền phạt (ví dụ: 4.000.000 đồng đến 6.000.000 đồng), số điểm trừ giấy phép lái xe và số hiệu văn bản.
+- Không thêm lời bình luận ngoài nội dung văn bản gốc.
