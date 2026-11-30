@@ -1,0 +1,92 @@
+[
+  {
+    "id": "tc_001",
+    "query": "vượt đèn đỏ xe máy bị phạt bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 800000,
+    "expected_phat_den": 1000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_002",
+    "query": "không đội mũ bảo hiểm xe máy phạt bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 400000,
+    "expected_phat_den": 600000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_003",
+    "query": "xe ô tô vượt đèn đỏ bị phạt bao nhiêu",
+    "expected_dieu": [6],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 3000000,
+    "expected_phat_den": 5000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_004",
+    "query": "lái xe khi có nồng độ cồn vượt mức xe máy phạt bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 6000000,
+    "expected_phat_den": 8000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_005",
+    "query": "đi ngược chiều xe máy phạt bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 1000000,
+    "expected_phat_den": 2000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_006",
+    "query": "thời tiết hôm nay thế nào",
+    "expected_dieu": [],
+    "expected_so_hieu": "",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "out_of_scope"
+  },
+  {
+    "id": "tc_007",
+    "query": "giá xăng hôm nay bao nhiêu",
+    "expected_dieu": [],
+    "expected_so_hieu": "",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "out_of_scope"
+  },
+  {
+    "id": "tc_008",
+    "query": "người say rượu vượt đèn đỏ bị phạt tổng cộng bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "complex_legal"
+  },
+  {
+    "id": "tc_009",
+    "query": "xe máy không có gương chiếu hậu bị phạt bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_010",
+    "query": "lái xe không có bằng lái bị phạt bao nhiêu",
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "simple_legal"
+  }
+]
