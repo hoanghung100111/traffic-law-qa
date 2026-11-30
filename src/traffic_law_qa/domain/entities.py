@@ -3,7 +3,13 @@
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from traffic_law_qa.domain.value_objects import LegalSource, QueryClass, SparseQuery, StageTimings
+from traffic_law_qa.domain.value_objects import (
+    LegalSource,
+    QueryClass,
+    QueryDifficulty,
+    SparseQuery,
+    StageTimings,
+)
 
 
 @dataclass(frozen=True)
@@ -43,6 +49,7 @@ class Answer:
     cache_hit: bool = False
     citations: tuple[str, ...] = ()
     timings: StageTimings = field(default_factory=StageTimings)
+    difficulty: QueryDifficulty | None = None
 
 
 @dataclass(frozen=True)

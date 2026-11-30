@@ -56,6 +56,7 @@ def build_query_router(
             query=answer.query,
             answer=answer.answer,
             query_class=str(answer.query_class),
+            difficulty=answer.difficulty,
             cache_hit=answer.cache_hit,
             citations=list(answer.citations),
             latency_ms=answer.timings.total_ms,

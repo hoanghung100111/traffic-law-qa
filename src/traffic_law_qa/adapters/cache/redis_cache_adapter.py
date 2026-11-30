@@ -8,7 +8,7 @@ from typing import Any
 import redis
 
 from traffic_law_qa.domain.entities import Answer
-from traffic_law_qa.domain.value_objects import QueryClass
+from traffic_law_qa.domain.value_objects import QueryClass, QueryDifficulty
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +36,9 @@ class RedisCacheAdapter:
                 query=str(payload["query"]),
                 answer=str(payload["answer"]),
                 query_class=QueryClass(str(payload["query_class"])),
+                difficulty=(
+                    QueryDifficulty(payload["difficulty"]) if payload.get("difficulty") else None
+                ),
                 cache_hit=True,
                 citations=tuple(payload.get("citations", ())),
             )
@@ -50,6 +53,7 @@ class RedisCacheAdapter:
                 "query": answer.query,
                 "answer": answer.answer,
                 "query_class": str(answer.query_class),
+                "difficulty": answer.difficulty,
                 "citations": list(answer.citations),
             },
             ensure_ascii=False,

@@ -12,6 +12,7 @@ from traffic_law_qa.domain.value_objects import QueryClass, StageTimings
 from traffic_law_qa.ports.cache_port import AnswerCachePort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
 from traffic_law_qa.ports.llm_port import LegalAgentPort
+from traffic_law_qa.ports.query_classification_port import QueryClassificationPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
 from traffic_law_qa.ports.telemetry_port import TelemetryPort
 
@@ -31,6 +32,7 @@ class AnswerQueryUseCase:
         max_query_length: int = 2000,
         query_analyzer: LegalQueryAnalyzer | None = None,
         telemetry: TelemetryPort | None = None,
+        jev_classifier: QueryClassificationPort | None = None,
     ) -> None:
         self._cache = cache
         self._classifier = classifier
@@ -42,6 +44,7 @@ class AnswerQueryUseCase:
         self._max_query_length = max_query_length
         self._analyzer = query_analyzer
         self._telemetry = telemetry
+        self._jev_classifier = jev_classifier
 
     def execute(self, query: str, *, use_cache: bool = True) -> Answer:
         """Process a legal question returning a grounded Answer with stage timings."""
@@ -76,10 +79,16 @@ class AnswerQueryUseCase:
                 return hit_answer
 
         classify_start = time.perf_counter()
-        query_class = self._classifier.classify_by_keywords(cleaned)
-        if query_class is None:
-            vector = self._embedder.embed_query(cleaned)
-            query_class = self._classifier.classify_by_embedding(vector, cleaned)
+        decision = self._jev_classifier.classify(cleaned) if self._jev_classifier else None
+        difficulty = decision.difficulty if decision else None
+        if decision is not None:
+            query_class = decision.query_class
+        else:
+            local_class = self._classifier.classify_by_keywords(cleaned)
+            if local_class is None:
+                vector = self._embedder.embed_query(cleaned)
+                local_class = self._classifier.classify_by_embedding(vector, cleaned)
+            query_class = local_class
         classify_ms = round((time.perf_counter() - classify_start) * 1000, 3)
 
         if query_class == QueryClass.OUT_OF_SCOPE:
@@ -129,6 +138,7 @@ class AnswerQueryUseCase:
         total_ms = round((time.perf_counter() - start_total) * 1000, 3)
         final_answer = replace(
             answer,
+            difficulty=difficulty,
             timings=StageTimings(
                 cache_ms=cache_ms,
                 classify_ms=classify_ms,

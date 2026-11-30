@@ -164,6 +164,7 @@ def build_chat_router(
             "answer": answer.answer,
             "citations": list(answer.citations),
             "query_class": str(answer.query_class),
+            "difficulty": answer.difficulty,
             "latency_ms": answer.timings.total_ms,
             "stage_timings_ms": {k: float(v) for k, v in asdict(answer.timings).items()},
         }

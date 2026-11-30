@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from traffic_law_qa.domain.value_objects import QueryDifficulty
+
 
 class QueryRequestSchema(BaseModel):
     """Inbound payload for public legal question answering."""
@@ -18,6 +20,7 @@ class QueryResponseSchema(BaseModel):
     query: str
     answer: str
     query_class: str
+    difficulty: QueryDifficulty | None = None
     cache_hit: bool
     citations: list[str] = Field(default_factory=list)
     latency_ms: float = 0.0

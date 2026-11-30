@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from traffic_law_qa.config.classifier_settings import ClassifierSettings
+
 
 class ServerSettings(BaseModel):
     """HTTP server binding settings."""
@@ -198,15 +200,6 @@ class LegalLexiconSettings(BaseModel):
     vehicle_decree_articles: dict[str, tuple[int, ...]]
     intent_keywords: dict[str, tuple[str, ...]]
     ocr_normalizations: dict[str, str] = Field(default_factory=dict)
-
-
-class ClassifierSettings(BaseModel):
-    """Legal intent classification thresholds, prototypes, keyword rules."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-    similarity_threshold: float = Field(ge=0.0, le=1.0)
-    prototypes: dict[str, tuple[str, ...]]
-    keywords: dict[str, tuple[str, ...]]
 
 
 class ResponseTemplatesSettings(BaseModel):

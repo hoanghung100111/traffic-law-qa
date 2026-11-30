@@ -15,6 +15,14 @@ class QueryClass(StrEnum):
     COMPLEX_LEGAL = "complex_legal"
 
 
+class QueryDifficulty(StrEnum):
+    """Estimated reasoning difficulty of an in-scope question."""
+
+    EASY = "easy"
+    MEDIUM = "medium"
+    HARD = "hard"
+
+
 class LegalSource(StrEnum):
     """Supported Vietnamese traffic-law document categories."""
 

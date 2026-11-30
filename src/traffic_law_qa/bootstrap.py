@@ -22,6 +22,7 @@ from traffic_law_qa.adapters.llm.http_downstream_adapters import (
     HttpChunkRetrievalAdapter,
     HttpLegalAgentAdapter,
 )
+from traffic_law_qa.adapters.llm.jev_classifier_adapter import JevClassifierAdapter
 from traffic_law_qa.adapters.persistence.postgres_chat_repository import PostgresChatRepository
 from traffic_law_qa.adapters.persistence.sqlite_chat_repository import SqliteChatRepository
 from traffic_law_qa.adapters.security.google_service_auth import build_internal_http_auth
@@ -162,6 +163,17 @@ def build_production_container(
         prototype_embeddings=dense_port.embed_documents(cls_examples),
         keywords=settings.classifier.keywords,
     )
+    jev_classifier = None
+    if settings.classifier.jev_api_key:
+        jev_client = httpx.Client()
+        closers.append(jev_client.close)
+        jev_classifier = JevClassifierAdapter(
+            client=jev_client,
+            api_key=settings.classifier.jev_api_key,
+            model=settings.classifier.jev_model,
+            timeout=settings.classifier.jev_timeout_seconds,
+            min_confidence=settings.classifier.jev_min_confidence,
+        )
     slo_cfg = settings.ops.slo
     slo_policy = SloPolicy(**slo_cfg.model_dump())
     telemetry = TelemetryAggregator(
@@ -180,6 +192,7 @@ def build_production_container(
         max_query_length=settings.server.max_query_length,
         query_analyzer=analyzer,
         telemetry=telemetry,
+        jev_classifier=jev_classifier,
     )
     chat_uc = ManageChatUseCase(
         repository=_build_chat_repository(settings),

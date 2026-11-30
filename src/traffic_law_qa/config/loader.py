@@ -42,6 +42,13 @@ class SettingsLoader:
         default_lexicon = self._root / "configs" / "legal_lexicon.toml"
         lexicon_raw = self._read_toml(lexicon_file if lexicon_file.is_file() else default_lexicon)
         classifier_raw = self._read_toml(self._configs_dir / "classifier.toml")
+        classifier_raw["jev_api_key"] = self._env.get("TYPESAFE_API_KEY") or None
+        if self._env.get("JEV_MODEL"):
+            classifier_raw["jev_model"] = self._env["JEV_MODEL"]
+        if self._env.get("JEV_TIMEOUT_SECONDS"):
+            classifier_raw["jev_timeout_seconds"] = float(self._env["JEV_TIMEOUT_SECONDS"])
+        if self._env.get("JEV_MIN_CONFIDENCE"):
+            classifier_raw["jev_min_confidence"] = float(self._env["JEV_MIN_CONFIDENCE"])
         ops_file = self._configs_dir / "ops.toml"
         default_ops = self._root / "configs" / "ops.toml"
         ops_raw = self._read_toml(ops_file if ops_file.is_file() else default_ops)
