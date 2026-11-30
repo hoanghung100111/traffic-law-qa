@@ -1,0 +1,43 @@
+# Externalized legal terminology, vehicle mappings, OCR repair rules (zero magic strings in code)
+
+[colloquial_expansions]
+"vượt đèn đỏ" = "không chấp hành hiệu lệnh của đèn tín hiệu giao thông"
+"đèn đỏ" = "hiệu lệnh của đèn tín hiệu giao thông"
+"vượt đèn vàng" = "không chấp hành hiệu lệnh của đèn tín hiệu giao thông"
+"kẹp 3" = "chở theo từ 03 người trở lên trên xe"
+"tống 3" = "chở theo từ 03 người trở lên trên xe"
+"chở 3" = "chở theo từ 03 người trở lên trên xe"
+"bằng lái" = "giấy phép lái xe"
+"gplx" = "giấy phép lái xe"
+"không bằng" = "không có giấy phép lái xe"
+"dùng điện thoại" = "dùng tay cầm và sử dụng điện thoại"
+"bấm điện thoại" = "dùng tay cầm và sử dụng điện thoại"
+"nghe điện thoại" = "dùng tay cầm và sử dụng điện thoại"
+"say rượu" = "trong máu hoặc hơi thở có nồng độ cồn"
+"uống rượu bia" = "trong máu hoặc hơi thở có nồng độ cồn"
+"thổi nồng độ cồn" = "trong máu hoặc hơi thở có nồng độ cồn"
+"bốc đầu" = "điều khiển xe chạy bằng một bánh đối với xe hai bánh"
+"đánh võng" = "điều khiển xe lạng lách đánh võng trên đường bộ"
+"không gương" = "không có gương chiếu hậu bên trái người điều khiển"
+
+[vehicle_keywords]
+xe_may = ["xe máy", "mô tô", "xe gắn máy", "xe 2 bánh", "xe hai bánh", "xe tay ga", "xe số"]
+oto = ["ô tô", "xe hơi", "xe con", "xe tải", "xe khách", "bán tải", "container", "rơ moóc", "bốn bánh"]
+xe_dap = ["xe đạp", "xe đạp máy", "xe thô sơ", "xích lô"]
+
+[vehicle_decree_articles]
+xe_may = [7, 14]
+oto = [6, 13, 20, 21]
+xe_dap = [9, 15]
+xe_may_chuyen_dung = [8, 16, 19]
+
+[intent_keywords]
+fine = ["phạt bao nhiêu", "mức phạt", "phạt tiền", "bao nhiêu tiền", "bị phạt", "xử phạt"]
+point_deduction = ["trừ điểm", "trừ mấy điểm", "bao nhiêu điểm", "tước bằng", "tước giấy phép", "tước quyền"]
+
+[ocr_normalizations]
+"nồng độ còn" = "nồng độ cồn"
+"km/⁄h" = "km/h"
+"xử phạt bô sung" = "xử phạt bổ sung"
+"ưu tiền" = "ưu tiên"
+"điều khiên" = "điều khiển"

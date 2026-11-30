@@ -6,6 +6,7 @@ from dataclasses import replace
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
 from traffic_law_qa.domain.entities import Answer
 from traffic_law_qa.domain.exceptions import DependencyUnavailableError, ValidationError
+from traffic_law_qa.domain.legal_query_analyzer import LegalQueryAnalyzer
 from traffic_law_qa.domain.query_classifier import QueryClassifier
 from traffic_law_qa.domain.value_objects import QueryClass, StageTimings
 from traffic_law_qa.ports.cache_port import AnswerCachePort
@@ -27,6 +28,7 @@ class AnswerQueryUseCase:
         formatter: LegalAnswerFormatter,
         out_of_scope_answer: str,
         max_query_length: int = 2000,
+        query_analyzer: LegalQueryAnalyzer | None = None,
     ) -> None:
         self._cache = cache
         self._classifier = classifier
@@ -36,6 +38,7 @@ class AnswerQueryUseCase:
         self._formatter = formatter
         self._out_of_scope = out_of_scope_answer
         self._max_query_length = max_query_length
+        self._analyzer = query_analyzer
 
     def execute(self, query: str, *, use_cache: bool = True) -> Answer:
         """Process a legal question returning a grounded Answer with stage timings."""
@@ -44,10 +47,13 @@ class AnswerQueryUseCase:
         if not cleaned or len(cleaned) > self._max_query_length:
             raise ValidationError("Query must be non-empty within permitted length")
 
+        cache_key = (
+            self._analyzer.canonical_cache_key(cleaned) if self._analyzer is not None else cleaned
+        )
         cache_ms = 0.0
         if use_cache:
             cache_start = time.perf_counter()
-            cached = self._cache.get(cleaned)
+            cached = self._cache.get(cache_key)
             cache_ms = round((time.perf_counter() - cache_start) * 1000, 3)
             if cached is not None:
                 total_ms = round((time.perf_counter() - start_total) * 1000, 3)
@@ -118,5 +124,5 @@ class AnswerQueryUseCase:
             ),
         )
         if use_cache and should_cache:
-            self._cache.put(cleaned, final_answer)
+            self._cache.put(cache_key, final_answer)
         return final_answer

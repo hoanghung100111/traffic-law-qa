@@ -6,13 +6,54 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from traffic_law_qa.domain.exceptions import EvaluationGateError, ValidationError
-from traffic_law_qa.domain.value_objects import EvalCaseOutcome, EvalCaseSpec
+from traffic_law_qa.domain.value_objects import EvalCaseOutcome, EvalCaseSpec, RetrievalMetrics
 
 SCORER_VERSION = "heuristic-v1"
 
 
 class EvaluationScorer:
     """Computes legal citation accuracy scores, tail percentiles, gate checks."""
+
+    @staticmethod
+    def compute_retrieval_metrics(
+        retrieved_chunk_ids: Sequence[str],
+        expected_chunk_ids: Sequence[str],
+        k: int = 5,
+    ) -> RetrievalMetrics:
+        """Compute Hit@1, Recall@k, MRR@k, nDCG@k against verified ground-truth chunk IDs."""
+        if k < 1:
+            raise ValidationError("Rank cutoff k must be positive")
+        gold = set(expected_chunk_ids)
+        if not gold:
+            return RetrievalMetrics(hit_at_1=1.0, recall_at_k=1.0, mrr_at_k=1.0, ndcg_at_k=1.0)
+
+        top_k = list(dict.fromkeys(retrieved_chunk_ids))[:k]
+        if not top_k:
+            return RetrievalMetrics(hit_at_1=0.0, recall_at_k=0.0, mrr_at_k=0.0, ndcg_at_k=0.0)
+
+        hit_1 = 1.0 if top_k[0] in gold else 0.0
+        hits_in_k = sum(1 for cid in top_k if cid in gold)
+        recall_k = hits_in_k / len(gold)
+
+        mrr_k = 0.0
+        for rank, cid in enumerate(top_k, start=1):
+            if cid in gold:
+                mrr_k = 1.0 / rank
+                break
+
+        dcg = sum(
+            (1.0 / math.log2(rank + 1)) for rank, cid in enumerate(top_k, start=1) if cid in gold
+        )
+        ideal_hits = min(len(gold), k)
+        idcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
+        ndcg_k = (dcg / idcg) if idcg > 0.0 else 0.0
+
+        return RetrievalMetrics(
+            hit_at_1=round(hit_1, 6),
+            recall_at_k=round(recall_k, 6),
+            mrr_at_k=round(mrr_k, 6),
+            ndcg_at_k=round(ndcg_k, 6),
+        )
 
     @staticmethod
     def percentile(values: Sequence[float], quantile: float) -> float | None:

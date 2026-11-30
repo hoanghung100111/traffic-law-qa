@@ -1,0 +1,4 @@
+Viết lại danh sách các câu hỏi pháp lý về luật giao thông đường bộ sang thuật ngữ pháp điển chính xác hơn (Nghị định 168/2024/NĐ-CP, Luật 36/2024/QH15).
+Chỉ trả về JSON object ánh xạ chỉ số câu hỏi ("0", "1", ...) sang câu hỏi mới.
+Không giải thích thêm.
+Ví dụ: {"0": "mức phạt người điều khiển xe mô tô không chấp hành hiệu lệnh đèn tín hiệu"}

@@ -66,10 +66,21 @@ class EvalCaseSpec:
     case_id: str
     query: str
     expected_path: str
+    expected_chunk_ids: tuple[str, ...] = ()
     expected_dieu: tuple[int, ...] = ()
     expected_so_hieu: str = ""
     expected_phat_tu: int | None = None
     expected_phat_den: int | None = None
+
+
+@dataclass(frozen=True)
+class RetrievalMetrics:
+    """Standard Information Retrieval metrics computed at rank cutoff k."""
+
+    hit_at_1: float
+    recall_at_k: float
+    mrr_at_k: float
+    ndcg_at_k: float
 
 
 @dataclass(frozen=True)

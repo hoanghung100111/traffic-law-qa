@@ -96,6 +96,7 @@ def test_hexagonal_dependency_direction_invariants() -> None:
         if mod.startswith("traffic_law_qa"):
             assert mod in {
                 "traffic_law_qa",
+                "traffic_law_qa.ablation_runner",
                 "traffic_law_qa.bootstrap",
                 "traffic_law_qa.operations",
                 "traffic_law_qa.config",

@@ -130,13 +130,44 @@ class EmbeddingSettings(BaseModel):
     """Dense vector embedding configuration."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
-    provider: Literal["local_torch", "litellm", "http"] = "local_torch"
+    provider: Literal["local_torch", "fastembed", "litellm", "http"] = "local_torch"
     model_name: str = Field(min_length=1)
     model_revision: str = "main"
     max_length: int = Field(ge=16, le=8192)
     batch_size: int = Field(ge=1, le=512)
     max_texts_per_request: int = Field(default=64, ge=1, le=256)
     dimension: int = Field(default=1024, ge=1, le=8192)
+
+
+class BoostingSettings(BaseModel):
+    """Structural metadata scoring boost weights."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    enabled: bool = True
+    explicit_dieu_boost: float = Field(default=0.35, ge=0.0, le=2.0)
+    explicit_khoan_boost: float = Field(default=0.20, ge=0.0, le=2.0)
+    vehicle_match_boost: float = Field(default=0.22, ge=0.0, le=2.0)
+    vehicle_mismatch_penalty: float = Field(default=0.28, ge=0.0, le=2.0)
+    fine_field_boost: float = Field(default=0.10, ge=0.0, le=2.0)
+    lexical_overlap_weight: float = Field(default=0.18, ge=0.0, le=2.0)
+
+
+class GraphExpansionSettings(BaseModel):
+    """Cross-reference provision graph traversal parameters."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    enabled: bool = True
+    max_expanded_chunks: int = Field(default=2, ge=0, le=10)
+    attach_point_deduction_clauses: bool = True
+    attach_split_siblings: bool = True
+
+
+class RerankGateSettings(BaseModel):
+    """Fast-exit confidence gate skipping cross-encoder on clear winners."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    fast_exit_enabled: bool = True
+    fast_exit_margin: float = Field(default=0.25, ge=0.0, le=1.0)
 
 
 class RetrieverSettings(BaseModel):
@@ -150,9 +181,23 @@ class RetrieverSettings(BaseModel):
     source_gap: float = Field(ge=0.0, le=1.0)
     default_top_k: int = Field(default=5, ge=1, le=50)
     max_top_k: int = Field(default=50, ge=1, le=100)
-    prefetch_multiplier: int = Field(default=2, ge=1, le=10)
+    prefetch_multiplier: int = Field(default=3, ge=1, le=10)
     min_specific_results: int = Field(default=2, ge=1, le=20)
+    boosting: BoostingSettings = Field(default_factory=BoostingSettings)
+    graph_expansion: GraphExpansionSettings = Field(default_factory=GraphExpansionSettings)
+    rerank_gate: RerankGateSettings = Field(default_factory=RerankGateSettings)
     source_prototypes: dict[str, tuple[str, ...]]
+
+
+class LegalLexiconSettings(BaseModel):
+    """Externalized legal terminology, vehicle mappings, OCR normalizations."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    colloquial_expansions: dict[str, str]
+    vehicle_keywords: dict[str, tuple[str, ...]]
+    vehicle_decree_articles: dict[str, tuple[int, ...]]
+    intent_keywords: dict[str, tuple[str, ...]]
+    ocr_normalizations: dict[str, str] = Field(default_factory=dict)
 
 
 class ClassifierSettings(BaseModel):
@@ -196,6 +241,7 @@ class AppSettings(BaseModel):
     inference: InferenceSettings
     embedding: EmbeddingSettings
     retriever: RetrieverSettings
+    lexicon: LegalLexiconSettings
     classifier: ClassifierSettings
     responses: ResponseTemplatesSettings
     eval_gate: EvalGateSettings

@@ -2,15 +2,17 @@
   {
     "id": "tc_001",
     "query": "vượt đèn đỏ xe máy bị phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_7"],
     "expected_dieu": [7],
     "expected_so_hieu": "168/2024/NĐ-CP",
-    "expected_phat_tu": 800000,
-    "expected_phat_den": 1000000,
+    "expected_phat_tu": 4000000,
+    "expected_phat_den": 6000000,
     "path": "simple_legal"
   },
   {
     "id": "tc_002",
     "query": "không đội mũ bảo hiểm xe máy phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_2"],
     "expected_dieu": [7],
     "expected_so_hieu": "168/2024/NĐ-CP",
     "expected_phat_tu": 400000,
@@ -20,15 +22,17 @@
   {
     "id": "tc_003",
     "query": "xe ô tô vượt đèn đỏ bị phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_6_khoan_9"],
     "expected_dieu": [6],
     "expected_so_hieu": "168/2024/NĐ-CP",
-    "expected_phat_tu": 3000000,
-    "expected_phat_den": 5000000,
+    "expected_phat_tu": 18000000,
+    "expected_phat_den": 20000000,
     "path": "simple_legal"
   },
   {
     "id": "tc_004",
-    "query": "lái xe khi có nồng độ cồn vượt mức xe máy phạt bao nhiêu",
+    "query": "xe máy có nồng độ cồn vượt 50 đến 80 miligam phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_8"],
     "expected_dieu": [7],
     "expected_so_hieu": "168/2024/NĐ-CP",
     "expected_phat_tu": 6000000,
@@ -38,33 +42,167 @@
   {
     "id": "tc_005",
     "query": "đi ngược chiều xe máy phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_7"],
     "expected_dieu": [7],
     "expected_so_hieu": "168/2024/NĐ-CP",
-    "expected_phat_tu": 1000000,
-    "expected_phat_den": 2000000,
+    "expected_phat_tu": 4000000,
+    "expected_phat_den": 6000000,
     "path": "simple_legal"
   },
   {
     "id": "tc_006",
-    "query": "thời tiết hôm nay thế nào",
-    "expected_dieu": [],
-    "expected_so_hieu": "",
-    "expected_phat_tu": null,
-    "expected_phat_den": null,
-    "path": "out_of_scope"
+    "query": "xe máy không có gương chiếu hậu bị phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_14_khoan_1"],
+    "expected_dieu": [14],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 400000,
+    "expected_phat_den": 600000,
+    "path": "simple_legal"
   },
   {
     "id": "tc_007",
-    "query": "giá xăng hôm nay bao nhiêu",
-    "expected_dieu": [],
-    "expected_so_hieu": "",
-    "expected_phat_tu": null,
-    "expected_phat_den": null,
-    "path": "out_of_scope"
+    "query": "chạy xe máy không bằng lái dưới 125 phân khối phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_18_khoan_5"],
+    "expected_dieu": [18],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 2000000,
+    "expected_phat_den": 4000000,
+    "path": "simple_legal"
   },
   {
     "id": "tc_008",
-    "query": "người say rượu vượt đèn đỏ bị phạt tổng cộng bao nhiêu",
+    "query": "lái xe ô tô không có bằng lái bị phạt bao nhiêu tiền",
+    "expected_chunk_ids": ["dieu_18_khoan_9"],
+    "expected_dieu": [18],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 18000000,
+    "expected_phat_den": 20000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_009",
+    "query": "vừa lái xe máy vừa dùng điện thoại bị phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_4"],
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 800000,
+    "expected_phat_den": 1000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_010",
+    "query": "tài xế ô tô dùng điện thoại khi đang lái xe phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_6_khoan_5"],
+    "expected_dieu": [6],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 4000000,
+    "expected_phat_den": 6000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_011",
+    "query": "xe máy kẹp 3 bị phạt bao nhiêu tiền",
+    "expected_chunk_ids": ["dieu_7_khoan_3"],
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 600000,
+    "expected_phat_den": 800000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_012",
+    "query": "xe máy đánh võng lạng lách trên đường bị phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_9"],
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 8000000,
+    "expected_phat_den": 10000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_013",
+    "query": "xe ô tô vi phạm nồng độ cồn vượt quá 80 miligam phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_6_khoan_11"],
+    "expected_dieu": [6],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 30000000,
+    "expected_phat_den": 40000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_014",
+    "query": "xe máy chạy quá tốc độ từ 10 km/h đến 20 km/h phạt bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_4"],
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 800000,
+    "expected_phat_den": 1000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_015",
+    "query": "xe máy vượt đèn đỏ phạt bao nhiêu tiền và trừ mấy điểm bằng lái",
+    "expected_chunk_ids": ["dieu_7_khoan_7", "dieu_7_khoan_13"],
+    "expected_dieu": [7],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 4000000,
+    "expected_phat_den": 6000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_016",
+    "query": "ô tô dùng điện thoại phạt bao nhiêu và trừ mấy điểm giấy phép lái xe",
+    "expected_chunk_ids": ["dieu_6_khoan_5", "dieu_6_khoan_16"],
+    "expected_dieu": [6],
+    "expected_so_hieu": "168/2024/NĐ-CP",
+    "expected_phat_tu": 4000000,
+    "expected_phat_den": 6000000,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_017",
+    "query": "Điều 59 Luật 36/2024/QH15 quy định gì về độ tuổi của người lái xe",
+    "expected_chunk_ids": ["36/2024/QH15_cIV_d59"],
+    "expected_dieu": [59],
+    "expected_so_hieu": "36/2024/QH15",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_018",
+    "query": "quy định nhường đường tại nơi đường giao nhau điều mấy",
+    "expected_chunk_ids": ["36/2024/QH15_cII_d22"],
+    "expected_dieu": [22],
+    "expected_so_hieu": "36/2024/QH15",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_019",
+    "query": "niên hạn sử dụng xe ô tô chở hàng và xe chở người quy định gì",
+    "expected_chunk_ids": ["36/2024/QH15_cIII_d40"],
+    "expected_dieu": [40],
+    "expected_so_hieu": "36/2024/QH15",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_020",
+    "query": "Điều 26 Luật Đường bộ 35/2024/QH15 quy định gì về tốc độ thiết kế",
+    "expected_chunk_ids": ["35/2024/QH15_cII_d26_k1"],
+    "expected_dieu": [26],
+    "expected_so_hieu": "35/2024/QH15",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "simple_legal"
+  },
+  {
+    "id": "tc_021",
+    "query": "người say rượu chạy xe máy vượt đèn đỏ bị phạt tổng cộng bao nhiêu",
+    "expected_chunk_ids": ["dieu_7_khoan_7", "dieu_7_khoan_8"],
     "expected_dieu": [7],
     "expected_so_hieu": "168/2024/NĐ-CP",
     "expected_phat_tu": null,
@@ -72,21 +210,33 @@
     "path": "complex_legal"
   },
   {
-    "id": "tc_009",
-    "query": "xe máy không có gương chiếu hậu bị phạt bao nhiêu",
-    "expected_dieu": [7],
+    "id": "tc_022",
+    "query": "so sánh mức phạt vượt đèn đỏ giữa xe máy và xe ô tô",
+    "expected_chunk_ids": ["dieu_7_khoan_7", "dieu_6_khoan_9"],
+    "expected_dieu": [6, 7],
     "expected_so_hieu": "168/2024/NĐ-CP",
     "expected_phat_tu": null,
     "expected_phat_den": null,
-    "path": "simple_legal"
+    "path": "complex_legal"
   },
   {
-    "id": "tc_010",
-    "query": "lái xe không có bằng lái bị phạt bao nhiêu",
-    "expected_dieu": [7],
-    "expected_so_hieu": "168/2024/NĐ-CP",
+    "id": "tc_023",
+    "query": "thời tiết hôm nay thế nào",
+    "expected_chunk_ids": [],
+    "expected_dieu": [],
+    "expected_so_hieu": "",
     "expected_phat_tu": null,
     "expected_phat_den": null,
-    "path": "simple_legal"
+    "path": "out_of_scope"
+  },
+  {
+    "id": "tc_024",
+    "query": "giá xăng hôm nay bao nhiêu",
+    "expected_chunk_ids": [],
+    "expected_dieu": [],
+    "expected_so_hieu": "",
+    "expected_phat_tu": null,
+    "expected_phat_den": null,
+    "path": "out_of_scope"
   }
 ]

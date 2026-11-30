@@ -1,0 +1,4 @@
+Đánh giá mức độ liên quan của từng đoạn văn bản đối với từng câu hỏi con trong danh sách đầu vào.
+Chỉ trả về JSON object ánh xạ chỉ số câu hỏi ("0", "1", ...) sang mảng boolean tương ứng số đoạn văn bản.
+Không giải thích thêm.
+Ví dụ: {"0": [true, false], "1": [false, true]}

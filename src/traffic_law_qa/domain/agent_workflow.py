@@ -60,6 +60,44 @@ class AgentWorkflowRules:
             raise ValidationError("Sub-questions must be non-empty strings")
         return list(dict.fromkeys(item.strip() for item in questions[:limit]))
 
+    @classmethod
+    def parse_batch_grades(
+        cls,
+        raw_text: str,
+        expected_lengths: Mapping[int, int],
+    ) -> dict[int, list[bool]]:
+        """Parse single-pass batched JSON boolean grade map across multiple sub-questions."""
+        parsed = cls._parse_json_block(raw_text)
+        if not isinstance(parsed, dict):
+            raise ValidationError("Batch grader output must be a JSON object")
+        result: dict[int, list[bool]] = {}
+        for idx, count in expected_lengths.items():
+            decisions = parsed.get(str(idx))
+            if not isinstance(decisions, list) or len(decisions) != count:
+                raise ValidationError(f"Invalid decision count for question index {idx}")
+            if any(type(val) is not bool for val in decisions):
+                raise ValidationError("Batch grader values must be strict booleans")
+            result[idx] = list(decisions)
+        return result
+
+    @classmethod
+    def parse_batch_rewrites(
+        cls,
+        raw_text: str,
+        expected_indices: Sequence[int],
+    ) -> dict[int, str]:
+        """Parse single-pass batched JSON query rewrites."""
+        parsed = cls._parse_json_block(raw_text)
+        if not isinstance(parsed, dict):
+            raise ValidationError("Batch rewriter output must be a JSON object")
+        rewritten: dict[int, str] = {}
+        for idx in expected_indices:
+            val = parsed.get(str(idx))
+            if not isinstance(val, str) or not val.strip():
+                raise ValidationError(f"Missing rewritten question for index {idx}")
+            rewritten[idx] = val.strip()
+        return rewritten
+
     @staticmethod
     def _parse_json_block(raw_text: str) -> Any:
         cleaned = raw_text.strip()

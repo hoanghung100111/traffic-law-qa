@@ -9,7 +9,14 @@ from typing import Any
 
 from traffic_law_qa.config.settings import AppSettings
 
-PROMPT_NAMES: tuple[str, ...] = ("decomposer", "grader", "rewriter", "synthesizer")
+PROMPT_NAMES: tuple[str, ...] = (
+    "decomposer",
+    "grader",
+    "rewriter",
+    "synthesizer",
+    "batch_grader",
+    "batch_rewriter",
+)
 
 
 class SettingsLoader:
@@ -31,6 +38,9 @@ class SettingsLoader:
         inference_raw = self._read_toml(self._configs_dir / "inference.toml")
         embedding_raw = self._read_toml(self._configs_dir / "embedding.toml")
         retriever_raw = self._read_toml(self._configs_dir / "retriever.toml")
+        lexicon_file = self._configs_dir / "legal_lexicon.toml"
+        default_lexicon = self._root / "configs" / "legal_lexicon.toml"
+        lexicon_raw = self._read_toml(lexicon_file if lexicon_file.is_file() else default_lexicon)
         classifier_raw = self._read_toml(self._configs_dir / "classifier.toml")
         eval_gate_raw = self._read_json(self._configs_dir / "eval_gate.json")
 
@@ -141,6 +151,7 @@ class SettingsLoader:
                 },
                 "embedding": embedding,
                 "retriever": retriever,
+                "lexicon": lexicon_raw,
                 "classifier": classifier_raw,
                 "responses": responses_raw,
                 "eval_gate": eval_gate_raw,

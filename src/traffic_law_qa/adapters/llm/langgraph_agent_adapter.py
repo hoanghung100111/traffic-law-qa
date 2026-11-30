@@ -1,6 +1,7 @@
-"""LangGraph state-machine adapter implementing the LegalAgentPort contract."""
+"""LangGraph state-machine adapter using parallel retrieval plus single-pass batching."""
 
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
@@ -26,7 +27,7 @@ class _GraphState(TypedDict):
 
 
 class LangGraphAgentAdapter:
-    """Executes bounded LangGraph legal reasoning workflow via injected ports."""
+    """Executes parallel retrieval plus single-pass batched grading inside LangGraph."""
 
     def __init__(
         self,
@@ -103,10 +104,21 @@ class LangGraphAgentAdapter:
 
     def _node_retrieve(self, state: _GraphState) -> _GraphState:
         retrieved = dict(state["retrieved_chunks"])
-        for sq in state["sub_questions"]:
-            if sq not in retrieved:
-                res = self._retriever.retrieve(sq, top_k=self._top_k)
-                retrieved[sq] = list(res.results)
+        missing = [sq for sq in state["sub_questions"] if sq not in retrieved]
+        if not missing:
+            return state
+        if len(missing) == 1:
+            res = self._retriever.retrieve(missing[0], top_k=self._top_k)
+            retrieved[missing[0]] = list(res.results)
+            return {**state, "retrieved_chunks": retrieved}
+
+        def fetch_one(question: str) -> tuple[str, list[RetrievedChunk]]:
+            outcome = self._retriever.retrieve(question, top_k=self._top_k)
+            return question, list(outcome.results)
+
+        with ThreadPoolExecutor(max_workers=min(4, len(missing))) as pool:
+            for sq, chunks in pool.map(fetch_one, missing):
+                retrieved[sq] = chunks
         return {**state, "retrieved_chunks": retrieved}
 
     def _node_grade(self, state: _GraphState) -> _GraphState:
@@ -116,27 +128,60 @@ class LangGraphAgentAdapter:
         )
         relevant: dict[str, list[RetrievedChunk]] = {}
         needs_rewrite: list[str] = []
+        non_empty = [(sq, chunks) for sq, chunks in active.items() if chunks]
         for sq, chunks in active.items():
             if not chunks:
                 relevant[sq] = []
                 needs_rewrite.append(sq)
-                continue
+
+        if len(non_empty) > 1 and "batch_grader" in self._prompts:
+            decisions_map = self._grade_in_single_batch(non_empty)
+            for idx, (sq, chunks) in enumerate(non_empty):
+                flags = decisions_map.get(idx, [True for _ in chunks])
+                kept = [c for c, keep in zip(chunks, flags, strict=True) if keep]
+                relevant[sq] = kept
+                if not kept:
+                    needs_rewrite.append(sq)
+            return {**state, "relevant_chunks": relevant, "needs_rewrite": needs_rewrite}
+
+        for sq, chunks in non_empty:
             numbered = "\n".join(
                 f"[{i}] {c.text or c.text_preview}" for i, c in enumerate(chunks, start=1)
             )
             prompt = f"{self._prompts['grader']}\n\nCâu hỏi: {sq}\n\nCác đoạn:\n{numbered}"
             try:
-                decisions = AgentWorkflowRules.parse_grades(
+                flags = AgentWorkflowRules.parse_grades(
                     self._model.generate(prompt),
                     expected_count=len(chunks),
                 )
             except ValidationError:
-                decisions = [True for _ in chunks]
-            kept = [c for c, keep in zip(chunks, decisions, strict=True) if keep]
+                flags = [True for _ in chunks]
+            kept = [c for c, keep in zip(chunks, flags, strict=True) if keep]
             relevant[sq] = kept
             if not kept:
                 needs_rewrite.append(sq)
         return {**state, "relevant_chunks": relevant, "needs_rewrite": needs_rewrite}
+
+    def _grade_in_single_batch(
+        self,
+        items: list[tuple[str, list[RetrievedChunk]]],
+    ) -> dict[int, list[bool]]:
+        blocks: list[str] = []
+        expected_lengths: dict[int, int] = {}
+        for idx, (sq, chunks) in enumerate(items):
+            expected_lengths[idx] = len(chunks)
+            snippets = "\n".join(
+                f"  [{j}] {c.text or c.text_preview}" for j, c in enumerate(chunks, start=1)
+            )
+            blocks.append(f'Câu hỏi "{idx}": {sq}\n{snippets}')
+        prompt = f"{self._prompts['batch_grader']}\n\n" + "\n\n".join(blocks)
+        try:
+            return AgentWorkflowRules.parse_batch_grades(
+                self._model.generate(prompt),
+                expected_lengths=expected_lengths,
+            )
+        except ValidationError:
+            return {idx: [True] * count for idx, count in expected_lengths.items()}
 
     def _route_after_grade(self, state: _GraphState) -> str:
         counts = state["rewrite_counts"]
@@ -146,9 +191,36 @@ class LangGraphAgentAdapter:
     def _node_rewrite(self, state: _GraphState) -> _GraphState:
         sub_questions = list(state["sub_questions"])
         counts = dict(state["rewrite_counts"])
-        for old_sq in state["needs_rewrite"]:
-            if counts.get(old_sq, 0) >= self._max_rewrites:
-                continue
+        actionable = [
+            old_sq
+            for old_sq in state["needs_rewrite"]
+            if counts.get(old_sq, 0) < self._max_rewrites
+        ]
+        if len(actionable) > 1 and "batch_rewriter" in self._prompts:
+            lines = [f'"{idx}": {sq}' for idx, sq in enumerate(actionable)]
+            prompt = f"{self._prompts['batch_rewriter']}\n\n" + "\n".join(lines)
+            try:
+                rewritten_map = AgentWorkflowRules.parse_batch_rewrites(
+                    self._model.generate(prompt),
+                    expected_indices=list(range(len(actionable))),
+                )
+            except ValidationError:
+                rewritten_map = dict(enumerate(actionable))
+            for idx, old_sq in enumerate(actionable):
+                sub_questions, counts = AgentWorkflowRules.record_rewrite(
+                    sub_questions,
+                    counts,
+                    old_sq,
+                    rewritten_map[idx],
+                )
+            return {
+                **state,
+                "sub_questions": sub_questions,
+                "rewrite_counts": counts,
+                "needs_rewrite": [],
+            }
+
+        for old_sq in actionable:
             prompt = f"{self._prompts['rewriter']}\n\nCâu hỏi cần viết lại: {old_sq}"
             rewritten = self._model.generate(prompt).strip() or old_sq
             sub_questions, counts = AgentWorkflowRules.record_rewrite(

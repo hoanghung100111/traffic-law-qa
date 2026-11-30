@@ -81,8 +81,9 @@ Change models, thresholds, or backing services via `configs/*.toml` or environme
 | Subsystem | Config File | Key Environment Overrides | Production Cloud Target |
 |---|---|---|---|
 | **LLM Synthesis** | `configs/inference.toml` | `LITELLM_MODEL`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | Gemini 2.0 Flash-Lite / OpenAI via LiteLLM (`timeout=30s`, `temp=0.0`) |
-| **Embeddings** | `configs/embedding.toml` | `EMBEDDING_PROVIDER` (`litellm` \| `local_torch` \| `http`), `EMBEDDING_MODEL_NAME` | Cloud API (`1Gi` RAM) or `AITeamVN/Vietnamese_Embedding` (`4Gi` RAM) |
-| **Reranking** | `configs/inference.toml` | `RERANKING_ENABLED` (`true` \| `false`), `RERANKER_MODEL_NAME` | `BAAI/bge-reranker-v2-m3` Cross-Encoder |
+| **Embeddings** | `configs/embedding.toml` | `EMBEDDING_PROVIDER` (`fastembed` \| `litellm` \| `local_torch` \| `http`), `EMBEDDING_MODEL_NAME` | ONNX CPU (`FastEmbed`), Cloud API (`LiteLLM`), or `AITeamVN/Vietnamese_Embedding` |
+| **Legal Lexicon & Boost** | `configs/legal_lexicon.toml`, `configs/retriever.toml` | Configured via externalized TOML tables | Colloquial expansion, vehicle separation (`xe_may` vs `oto` vs `xe_may_chuyen_dung`), reference graph |
+| **Reranking** | `configs/inference.toml`, `configs/retriever.toml` | `RERANKING_ENABLED` (`true` \| `false`), `RERANKER_MODEL_NAME` | Confidence-gated `BAAI/bge-reranker-v2-m3` Cross-Encoder (`fast_exit_margin = 0.25`) |
 | **Hybrid RAG** | `configs/retriever.toml` | `QDRANT_URL`, `QDRANT_KEY`, `QDRANT_COLLECTION`, `SPARSE_MODEL_NAME` | Qdrant Cloud (`Dense Cosine + BM25 IDF` fused via `RRF`) |
 | **Chat Database** | `configs/app.toml` | `DB_BACKEND` (`postgres` \| `sqlite`), `DATABASE_URL`, `CHAT_DB_PATH` | Cloud SQL / Neon / Supabase PostgreSQL (`psycopg` v3) |
 | **Answer Cache** | `configs/app.toml` | `CACHE_BACKEND` (`redis` \| `memory` \| `disabled`), `REDIS_URL`, `CACHE_VERSION` | Memorystore Redis or per-instance TTL cache (fail-open) |
@@ -146,10 +147,24 @@ uv run traffic-law-qa serve --role unified --host 0.0.0.0 --port 8000
 # 5. Measure p50 / p95 / p99 tail latency & per-stage averages (redacts query/answer content)
 uv run traffic-law-qa latency --url http://127.0.0.1:8000/query --count 30 --concurrency 5
 
-# 6. Run evaluation benchmark & regression gate
+# 6. Run evaluation benchmark, regression gate & reproducible 4-stage ablation study
 uv run traffic-law-qa eval --gateway-url http://127.0.0.1:8000 --output data/eval_results.json
 uv run traffic-law-qa check-gate data/eval_results.json data/baseline_results.json
+uv run traffic-law-qa ablation
 ```
+
+### Empirical Accuracy & Tail-Latency Ablation (`837` Real Legal Chunks)
+
+Reproducible end-to-end on the `837`-chunk corpus (`507` Statute chunks from Laws `35/2024/QH15` & `36/2024/QH15` + `330` Decree `168/2024/NĐ-CP` chunks) via `uv run traffic-law-qa ablation` (see [ADR-0003](docs/decisions/0003-accuracy-and-latency-optimizations.md)):
+
+| RAG Pipeline Stage | Hit@1 | Recall@5 | MRR@5 | nDCG@5 | Grounding Score | Retrieval p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| **0. Baseline Hybrid RRF** (`Dense + BM25`) | `4.55%` | `47.73%` | `0.2076` | `0.2731` | `73.86%` | `189.00` |
+| **1. + Contextual Query Expansion & Penalty Routing** | `4.55%` | `68.18%` | `0.3447` | `0.4237` | `88.64%` | `102.93` |
+| **2. + Structural Vehicle & Citation Booster** | **`54.55%`** | **`88.64%`** | **`0.6985`** | **`0.7301`** | **`95.45%`** | `108.77` |
+| **3. + Bidirectional Reference Graph (`dieu_7_k13` / `dieu_6_k16`)** | **`54.55%`** | **`88.64%`** | **`0.6985`** | **`0.7301`** | **`95.45%`** | **`102.82`** |
+
+- **Multi-Hop Complex Agent Optimization (`LangGraphAgentAdapter`):** Parallel `ThreadPoolExecutor` retrieval + single-pass batched JSON grading/rewriting cuts LLM round-trips by **`44.44%`** (`9 → 5` calls on 3-sub-question rewrite flows) and reduces agent wall-clock latency by **`39.04%`**.
 
 ### Automated Quality Gate
 ```bash

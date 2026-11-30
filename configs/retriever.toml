@@ -3,8 +3,27 @@ sparse_model = "Qdrant/bm25"
 source_gap = 0.05
 default_top_k = 5
 max_top_k = 50
-prefetch_multiplier = 2
+prefetch_multiplier = 3
 min_specific_results = 2
+
+[boosting]
+enabled = true
+explicit_dieu_boost = 0.35
+explicit_khoan_boost = 0.20
+vehicle_match_boost = 0.22
+vehicle_mismatch_penalty = 0.28
+fine_field_boost = 0.10
+lexical_overlap_weight = 0.18
+
+[graph_expansion]
+enabled = true
+max_expanded_chunks = 2
+attach_point_deduction_clauses = true
+attach_split_siblings = true
+
+[rerank_gate]
+fast_exit_enabled = true
+fast_exit_margin = 0.25
 
 [source_prototypes]
 nghi_dinh = [

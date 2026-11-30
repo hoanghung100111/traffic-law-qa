@@ -9,7 +9,7 @@ from pathlib import Path
 
 import uvicorn
 
-from traffic_law_qa import bootstrap, operations
+from traffic_law_qa import ablation_runner, bootstrap, operations
 from traffic_law_qa.config.loader import SettingsLoader
 
 
@@ -48,6 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     gate_cmd.add_argument("candidate", type=Path)
     gate_cmd.add_argument("baseline", type=Path)
+
+    sub.add_parser("ablation", help="Run reproducible 4-stage RAG accuracy plus latency ablation")
 
     return parser
 
@@ -104,6 +106,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "check-gate":
         operations.verify_evaluation_gate(settings, args.candidate, args.baseline)
         sys.stdout.write("Evaluation gate passed\n")
+        return 0
+
+    if args.command == "ablation":
+        report = ablation_runner.run_ablation_benchmark(settings)
+        sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         return 0
 
     return 1

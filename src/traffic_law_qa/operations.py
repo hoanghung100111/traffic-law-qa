@@ -13,10 +13,10 @@ from traffic_law_qa.adapters.persistence.jsonl_corpus_loader import JsonlCorpusL
 from traffic_law_qa.adapters.search.qdrant_index_writer_adapter import QdrantIndexWriterAdapter
 from traffic_law_qa.application.evaluate_system import EvaluateSystemUseCase
 from traffic_law_qa.application.index_corpus import IndexCorpusUseCase
-from traffic_law_qa.bootstrap import build_dense_embedder
 from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.evaluation_scorer import EvaluationScorer
 from traffic_law_qa.domain.value_objects import EvalCaseSpec
+from traffic_law_qa.rag_wiring import build_dense_embedder
 
 
 def run_corpus_indexing(settings: AppSettings, *, validate_only: bool = False) -> int:
