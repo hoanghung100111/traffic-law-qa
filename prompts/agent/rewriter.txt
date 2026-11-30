@@ -1,0 +1,2 @@
+Viết lại câu hỏi pháp lý về luật giao thông theo góc độ khác, dùng thuật ngữ pháp lý chính xác hơn.
+Chỉ trả về câu hỏi mới, không giải thích.

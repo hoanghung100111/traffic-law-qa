@@ -1,6 +1,5 @@
-# infra/terraform/main.tf
-
 terraform {
+  required_version = ">= 1.6.0"
   required_providers {
     google = {
       source  = "hashicorp/google"
@@ -14,201 +13,253 @@ provider "google" {
   region  = var.region
 }
 
-# ── VARIABLES ─────────────────────────────────────────────────
-variable "project_id" { type = string }
-variable "region"     { default = "asia-southeast1" }  # Singapore, gần VN nhất
+variable "project_id" {
+  type        = string
+  description = "GCP project identifier"
+}
 
-variable "qdrant_url" { type = string }
-variable "qdrant_key" { type = string, sensitive = true }
-variable "gemini_key" { type = string, sensitive = true }
+variable "region" {
+  type        = string
+  default     = "asia-southeast1"
+  description = "Primary GCP deployment region"
+}
 
-# ── ARTIFACT REGISTRY ─────────────────────────────────────────
+variable "image_digest" {
+  type        = string
+  description = "Immutable Artifact Registry image digest (sha256:...) built by CI"
+}
+
+variable "qdrant_url" {
+  type        = string
+  description = "Managed Qdrant Cloud HTTPS endpoint"
+}
+
+variable "qdrant_collection" {
+  type        = string
+  default     = "traffic_law_vn"
+  description = "Validated Qdrant collection name"
+}
+
+variable "litellm_model" {
+  type        = string
+  default     = "gemini/gemini-2.0-flash-lite"
+  description = "LiteLLM model route identifier"
+}
+
+variable "embedding_provider" {
+  type        = string
+  default     = "litellm"
+  description = "Cloud embedding provider ('litellm' or 'local_torch')"
+}
+
+variable "reranking_enabled" {
+  type        = bool
+  default     = false
+  description = "Enable cross-encoder reranking stage"
+}
+
+variable "google_client_id" {
+  type        = string
+  default     = ""
+  description = "OAuth2 audience for /chat user authentication"
+}
+
+variable "enable_redis" {
+  type        = bool
+  default     = false
+  description = "Provision Memorystore Redis cache when VPC connector is configured"
+}
+
+variable "gemini_api_key_secret_id" {
+  type        = string
+  default     = "traffic-law-gemini-api-key"
+  description = "Secret Manager secret ID storing GEMINI_API_KEY"
+}
+
+variable "qdrant_key_secret_id" {
+  type        = string
+  default     = "traffic-law-qdrant-api-key"
+  description = "Secret Manager secret ID storing QDRANT_KEY"
+}
+
+variable "database_url_secret_id" {
+  type        = string
+  default     = "traffic-law-database-url"
+  description = "Secret Manager secret ID storing PostgreSQL DATABASE_URL"
+}
+
 resource "google_artifact_registry_repository" "repo" {
   location      = var.region
   repository_id = "traffic-law-qa"
   format        = "DOCKER"
 }
 
-locals {
-  image_base = "${var.region}-docker.pkg.dev/${var.project_id}/traffic-law-qa"
+resource "google_service_account" "runtime_sa" {
+  account_id   = "traffic-law-qa-runtime"
+  display_name = "Least-privilege runtime identity for Traffic Law QA"
 }
 
-# ── CLOUD RUN: EMBEDDER ───────────────────────────────────────
-resource "google_cloud_run_v2_service" "embedder" {
-  name     = "embedder"
-  location = var.region
-
-  template {
-    containers {
-      image = "${local.image_base}/embedder:latest"
-
-      resources {
-        limits = {
-          cpu    = "2"
-          memory = "4Gi"   # model 2.27GB cần ít nhất 4GB
-        }
-      }
-
-      startup_probe {
-        http_get { path = "/health" }
-        initial_delay_seconds = 60
-        period_seconds        = 10
-        failure_threshold     = 10
-      }
-    }
-
-    scaling {
-      min_instance_count = 1   # luôn warm, tránh cold start load model
-      max_instance_count = 3
-    }
-  }
+resource "google_secret_manager_secret_iam_member" "gemini_secret_access" {
+  secret_id = var.gemini_api_key_secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime_sa.email}"
 }
 
-# ── CLOUD RUN: RETRIEVER ──────────────────────────────────────
-resource "google_cloud_run_v2_service" "retriever" {
-  name     = "retriever"
-  location = var.region
-
-  template {
-    containers {
-      image = "${local.image_base}/retriever:latest"
-
-      resources {
-        limits = {
-          cpu    = "1"
-          memory = "512Mi"
-        }
-      }
-
-      env {
-        name  = "EMBEDDER_URL"
-        value = google_cloud_run_v2_service.embedder.uri
-      }
-      env {
-        name  = "QDRANT_URL"
-        value = var.qdrant_url
-      }
-      env {
-        name  = "QDRANT_KEY"
-        value = var.qdrant_key
-      }
-    }
-
-    scaling {
-      min_instance_count = 0
-      max_instance_count = 5
-    }
-  }
-
-  depends_on = [google_cloud_run_v2_service.embedder]
+resource "google_secret_manager_secret_iam_member" "qdrant_secret_access" {
+  secret_id = var.qdrant_key_secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime_sa.email}"
 }
 
-# ── CLOUD RUN: AGENT ──────────────────────────────────────────
-resource "google_cloud_run_v2_service" "agent" {
-  name     = "agent"
-  location = var.region
-
-  template {
-    containers {
-      image = "${local.image_base}/agent:latest"
-
-      resources {
-        limits = {
-          cpu    = "1"
-          memory = "512Mi"
-        }
-      }
-
-      env {
-        name  = "RETRIEVER_URL"
-        value = google_cloud_run_v2_service.retriever.uri
-      }
-      env {
-        name  = "GEMINI_API_KEY"
-        value = var.gemini_key
-      }
-    }
-
-    timeout = "120s"   # agent có thể chạy lâu
-
-    scaling {
-      min_instance_count = 0
-      max_instance_count = 3
-    }
-  }
-
-  depends_on = [google_cloud_run_v2_service.retriever]
+resource "google_secret_manager_secret_iam_member" "database_secret_access" {
+  secret_id = var.database_url_secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime_sa.email}"
 }
 
-# ── REDIS MEMORYSTORE ─────────────────────────────────────────
 resource "google_redis_instance" "cache" {
+  count          = var.enable_redis ? 1 : 0
   name           = "traffic-law-cache"
   tier           = "BASIC"
   memory_size_gb = 1
   region         = var.region
 }
 
-# ── CLOUD RUN: GATEWAY ────────────────────────────────────────
-resource "google_cloud_run_v2_service" "gateway" {
-  name     = "gateway"
+locals {
+  image_uri = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repo.repository_id}/traffic-law-qa@${var.image_digest}"
+}
+
+resource "google_cloud_run_v2_service" "api" {
+  name     = "traffic-law-qa-api"
   location = var.region
+  ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
+    service_account = google_service_account.runtime_sa.email
+    timeout         = "90s"
+
+    scaling {
+      min_instance_count = 1
+      max_instance_count = 10
+    }
+
     containers {
-      image = "${local.image_base}/gateway:latest"
+      image = local.image_uri
 
       resources {
         limits = {
-          cpu    = "1"
-          memory = "512Mi"
+          cpu    = var.embedding_provider == "local_torch" ? "2" : "1"
+          memory = var.embedding_provider == "local_torch" ? "4Gi" : "1Gi"
         }
       }
 
       env {
-        name  = "EMBEDDER_URL"
-        value = google_cloud_run_v2_service.embedder.uri
+        name  = "DEPLOYMENT_MODE"
+        value = "unified"
       }
       env {
-        name  = "RETRIEVER_URL"
-        value = google_cloud_run_v2_service.retriever.uri
+        name  = "SERVICE_ROLE"
+        value = "unified"
       }
       env {
-        name  = "AGENT_URL"
-        value = google_cloud_run_v2_service.agent.uri
+        name  = "LITELLM_MODEL"
+        value = var.litellm_model
+      }
+      env {
+        name  = "EMBEDDING_PROVIDER"
+        value = var.embedding_provider
+      }
+      env {
+        name  = "RERANKING_ENABLED"
+        value = tostring(var.reranking_enabled)
+      }
+      env {
+        name  = "QDRANT_URL"
+        value = var.qdrant_url
+      }
+      env {
+        name  = "QDRANT_COLLECTION"
+        value = var.qdrant_collection
+      }
+      env {
+        name  = "DB_BACKEND"
+        value = "postgres"
+      }
+      env {
+        name  = "CACHE_BACKEND"
+        value = var.enable_redis ? "redis" : "memory"
       }
       env {
         name  = "REDIS_URL"
-        value = "redis://${google_redis_instance.cache.host}:6379"
+        value = var.enable_redis ? "redis://${google_redis_instance.cache[0].host}:6379" : "redis://localhost:6379"
       }
-    }
+      env {
+        name  = "GOOGLE_CLIENT_ID"
+        value = var.google_client_id
+      }
+      env {
+        name = "GEMINI_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = var.gemini_api_key_secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
+        name = "QDRANT_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = var.qdrant_key_secret_id
+            version = "latest"
+          }
+        }
+      }
+      env {
+        name = "DATABASE_URL"
+        value_source {
+          secret_key_ref {
+            secret  = var.database_url_secret_id
+            version = "latest"
+          }
+        }
+      }
 
-    scaling {
-      min_instance_count = 0
-      max_instance_count = 10
+      startup_probe {
+        http_get {
+          path = "/health"
+        }
+        initial_delay_seconds = 10
+        period_seconds        = 10
+        failure_threshold     = 12
+      }
+
+      liveness_probe {
+        http_get {
+          path = "/health"
+        }
+        period_seconds    = 30
+        failure_threshold = 3
+      }
     }
   }
 
   depends_on = [
-    google_cloud_run_v2_service.embedder,
-    google_cloud_run_v2_service.retriever,
-    google_cloud_run_v2_service.agent,
-    google_redis_instance.cache,
+    google_secret_manager_secret_iam_member.gemini_secret_access,
+    google_secret_manager_secret_iam_member.qdrant_secret_access,
+    google_secret_manager_secret_iam_member.database_secret_access,
   ]
 }
 
-# ── ALLOW PUBLIC ACCESS GATEWAY ───────────────────────────────
-resource "google_cloud_run_v2_service_iam_member" "gateway_public" {
+resource "google_cloud_run_v2_service_iam_member" "public_invoker" {
   project  = var.project_id
   location = var.region
-  name     = google_cloud_run_v2_service.gateway.name
+  name     = google_cloud_run_v2_service.api.name
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
 
-# ── OUTPUTS ───────────────────────────────────────────────────
-output "gateway_url" {
-  value = google_cloud_run_v2_service.gateway.uri
-}
-output "embedder_url" {
-  value = google_cloud_run_v2_service.embedder.uri
+output "api_url" {
+  value       = google_cloud_run_v2_service.api.uri
+  description = "Public HTTPS URL of the deployed Traffic Law QA Cloud Run service"
 }

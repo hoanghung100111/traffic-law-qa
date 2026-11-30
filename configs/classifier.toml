@@ -1,0 +1,76 @@
+similarity_threshold = 0.5
+
+[prototypes]
+out_of_scope = [
+  "thời tiết hôm nay thế nào",
+  "giá xăng bao nhiêu",
+  "làm thế nào để nấu phở",
+  "tỷ giá đô la hôm nay",
+  "tin tức bóng đá mới nhất",
+  "cách học tiếng anh hiệu quả",
+]
+simple_legal = [
+  "vượt đèn đỏ xe máy bị phạt bao nhiêu",
+  "không đội mũ bảo hiểm phạt tiền bao nhiêu",
+  "đi ngược chiều ô tô mức phạt là bao nhiêu",
+  "phạt bao nhiêu khi dùng điện thoại lúc lái xe",
+  "tốc độ tối đa trong khu dân cư là bao nhiêu",
+  "xe máy không có gương chiếu hậu bị xử phạt thế nào",
+  "điều 6 nghị định 168 quy định gì",
+]
+complex_legal = [
+  "người say rượu vượt đèn đỏ bị phạt tổng cộng bao nhiêu",
+  "xe máy không bằng lái vừa chạy quá tốc độ thì xử lý thế nào",
+  "so sánh mức phạt nồng độ cồn giữa xe máy và ô tô",
+  "vi phạm nhiều lỗi cùng lúc có bị cộng dồn mức phạt không",
+  "điều kiện để bị tước bằng lái xe theo luật mới nhất",
+  "tai nạn giao thông do say rượu trách nhiệm dân sự và hình sự thế nào",
+]
+
+[keywords]
+out_of_scope = [
+  "thời tiết",
+  "xăng",
+  "nấu",
+  "tỷ giá",
+  "bóng đá",
+  "tiếng anh",
+  "du lịch",
+  "ăn uống",
+  "chứng khoán",
+  "tình yêu",
+  "sức khỏe",
+  "covid",
+  "thuốc",
+]
+complex_legal = [
+  "tổng cộng",
+  "cộng dồn",
+  "đồng thời",
+  "vừa",
+  "so sánh",
+  "khác nhau",
+  "trách nhiệm",
+  "hình sự",
+  "dân sự",
+  "điều kiện",
+  "trường hợp nào",
+  "nếu vừa",
+  "cả hai",
+]
+simple_legal = [
+  "phạt bao nhiêu",
+  "mức phạt",
+  "bị phạt",
+  "xử phạt",
+  "tiền phạt",
+  "phạt tiền",
+  "bao nhiêu tiền",
+  "phat bao nhieu",
+  "bi phat",
+  "xu phat",
+  "muc phat",
+  "quy định gì",
+  "điều mấy",
+  "khoản mấy",
+]

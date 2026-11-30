@@ -1,0 +1,202 @@
+"""Pydantic schemas validating application settings at startup."""
+
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class ServerSettings(BaseModel):
+    """HTTP server binding settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    host: str = Field(min_length=1)
+    port: int = Field(ge=1, le=65535)
+    deployment_mode: Literal["unified", "distributed"] = "unified"
+    cors_origins: tuple[str, ...] = ()
+    max_query_length: int = Field(default=2000, ge=10, le=10000)
+    request_body_limit_bytes: int = Field(default=16384, ge=1024, le=1048576)
+
+
+class SecuritySettings(BaseModel):
+    """Authentication, service-to-service trust, rate-limiting settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    internal_auth_mode: Literal["none", "google"] = "none"
+    google_client_id: str | None = None
+    google_auth_timeout_seconds: float = Field(default=5.0, gt=0.0, le=60.0)
+    rate_limit_enabled: bool = True
+    query_rate_limit_per_minute: int = Field(default=30, ge=1, le=10000)
+    chat_rate_limit_per_minute: int = Field(default=20, ge=1, le=10000)
+    rate_limit_window_seconds: int = Field(default=60, ge=1, le=3600)
+
+
+class CacheSettings(BaseModel):
+    """Exact-query answer cache configuration."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    backend: Literal["redis", "memory", "disabled"] = "redis"
+    redis_url: str = "redis://localhost:6379"
+    version: str = Field(default="v1", min_length=1, max_length=64)
+    ttl_seconds: int = Field(default=86400, ge=1)
+    socket_timeout_seconds: float = Field(default=0.25, gt=0.0, le=30.0)
+
+
+class DatabaseSettings(BaseModel):
+    """Relational persistence configuration for chat sessions."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    backend: Literal["sqlite", "postgres"] = "sqlite"
+    sqlite_path: Path
+    database_url: str | None = None
+    connect_timeout_seconds: float = Field(default=5.0, gt=0.0, le=60.0)
+    max_sessions_page: int = Field(default=100, ge=1, le=500)
+    max_messages_page: int = Field(default=100, ge=1, le=500)
+
+    @model_validator(mode="after")
+    def validate_postgres_dsn(self) -> "DatabaseSettings":
+        """Require a non-empty PostgreSQL DSN when backend is postgres."""
+        if self.backend == "postgres" and (not self.database_url or not self.database_url.strip()):
+            raise ValueError("DATABASE_URL is required when DB_BACKEND is 'postgres'")
+        return self
+
+
+class ServiceEndpointsSettings(BaseModel):
+    """Internal downstream service URLs for distributed deployment mode."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    embedder_url: str = Field(min_length=1)
+    retriever_url: str = Field(min_length=1)
+    agent_url: str = Field(min_length=1)
+    embedder_timeout_seconds: float = Field(default=10.0, gt=0.0, le=120.0)
+    retriever_timeout_seconds: float = Field(default=15.0, gt=0.0, le=120.0)
+    agent_timeout_seconds: float = Field(default=60.0, gt=0.0, le=300.0)
+
+
+class ResourcePathsSettings(BaseModel):
+    """Filesystem locations for externalized non-code resources."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    web_dir: Path
+    prompts_dir: Path
+    sql_dir: Path
+    law_chunks_path: Path
+    decree_chunks_path: Path
+    eval_cases_path: Path
+
+
+class GenerationSettings(BaseModel):
+    """LiteLLM text generation parameters."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    provider: Literal["litellm"] = "litellm"
+    model: str = Field(min_length=1)
+    timeout_seconds: float = Field(gt=0.0, le=300.0)
+    max_output_tokens: int = Field(ge=1, le=16384)
+    temperature: float = Field(ge=0.0, le=2.0)
+    num_retries: int = Field(ge=0, le=5)
+    seed: int = 42
+
+
+class AgentWorkflowSettings(BaseModel):
+    """Bounded agent reasoning loop limits."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    max_sub_questions: int = Field(default=4, ge=1, le=10)
+    max_rewrites: int = Field(default=2, ge=0, le=5)
+    top_k_per_question: int = Field(default=5, ge=1, le=20)
+
+
+class RerankingSettings(BaseModel):
+    """Cross-encoder reranking parameters."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    enabled: bool = False
+    model: str = Field(min_length=1)
+    candidate_multiplier: int = Field(ge=1, le=10)
+    max_candidates: int = Field(ge=1, le=100)
+
+
+class InferenceSettings(BaseModel):
+    """Combined inference, agent loop, reranking settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    generation: GenerationSettings
+    agent: AgentWorkflowSettings
+    reranking: RerankingSettings
+
+
+class EmbeddingSettings(BaseModel):
+    """Dense vector embedding configuration."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    provider: Literal["local_torch", "litellm", "http"] = "local_torch"
+    model_name: str = Field(min_length=1)
+    model_revision: str = "main"
+    max_length: int = Field(ge=16, le=8192)
+    batch_size: int = Field(ge=1, le=512)
+    max_texts_per_request: int = Field(default=64, ge=1, le=256)
+    dimension: int = Field(default=1024, ge=1, le=8192)
+
+
+class RetrieverSettings(BaseModel):
+    """Hybrid dense-sparse Qdrant search settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    qdrant_url: str = "http://localhost:6333"
+    qdrant_api_key: str | None = None
+    collection: str = Field(min_length=1)
+    sparse_model: str = Field(min_length=1)
+    source_gap: float = Field(ge=0.0, le=1.0)
+    default_top_k: int = Field(default=5, ge=1, le=50)
+    max_top_k: int = Field(default=50, ge=1, le=100)
+    prefetch_multiplier: int = Field(default=2, ge=1, le=10)
+    min_specific_results: int = Field(default=2, ge=1, le=20)
+    source_prototypes: dict[str, tuple[str, ...]]
+
+
+class ClassifierSettings(BaseModel):
+    """Legal intent classification thresholds, prototypes, keyword rules."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    similarity_threshold: float = Field(ge=0.0, le=1.0)
+    prototypes: dict[str, tuple[str, ...]]
+    keywords: dict[str, tuple[str, ...]]
+
+
+class ResponseTemplatesSettings(BaseModel):
+    """Externalized Vietnamese fallback response templates."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    out_of_scope_answer: str = Field(min_length=1)
+    no_chunks_answer: str = Field(min_length=1)
+    insufficient_evidence_answer: str = Field(min_length=1)
+    default_session_title: str = Field(min_length=1, max_length=120)
+
+
+class EvalGateSettings(BaseModel):
+    """Evaluation regression gate thresholds."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    minimum_cases: int = Field(ge=1)
+    maximum_score_drop: float = Field(ge=0.0, le=1.0)
+
+
+class AppSettings(BaseModel):
+    """Root immutable configuration object loaded at startup."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    root_dir: Path
+    server: ServerSettings
+    security: SecuritySettings
+    cache: CacheSettings
+    database: DatabaseSettings
+    services: ServiceEndpointsSettings
+    paths: ResourcePathsSettings
+    inference: InferenceSettings
+    embedding: EmbeddingSettings
+    retriever: RetrieverSettings
+    classifier: ClassifierSettings
+    responses: ResponseTemplatesSettings
+    eval_gate: EvalGateSettings
+    prompts: dict[str, str]

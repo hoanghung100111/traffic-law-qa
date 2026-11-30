@@ -1,0 +1,23 @@
+collection = "traffic_law_vn"
+sparse_model = "Qdrant/bm25"
+source_gap = 0.05
+default_top_k = 5
+max_top_k = 50
+prefetch_multiplier = 2
+min_specific_results = 2
+
+[source_prototypes]
+nghi_dinh = [
+  "mức xử phạt vi phạm giao thông",
+  "phạt tiền người điều khiển xe",
+  "tước quyền sử dụng giấy phép lái xe",
+  "trừ điểm giấy phép lái xe",
+  "xử phạt vi phạm hành chính đường bộ",
+]
+luat = [
+  "quy định về phương tiện giao thông đường bộ",
+  "điều kiện tham gia giao thông đường bộ",
+  "quyền và nghĩa vụ người tham gia giao thông",
+  "niên hạn sử dụng xe cơ giới",
+  "định nghĩa các loại đường bộ",
+]

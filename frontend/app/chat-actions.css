@@ -1,0 +1,2 @@
+.chat-session-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 8px 14px; border-bottom: 1px solid #e2ebe5; }
+.chat-session-actions button { border: 1px solid #dce9e1; border-radius: 7px; background: white; color: #315d45; padding: 6px 10px; font-size: 13px; }

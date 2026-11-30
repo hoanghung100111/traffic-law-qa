@@ -1,0 +1,19 @@
+[generation]
+provider = "litellm"
+model = "gemini/gemini-2.0-flash-lite"
+timeout_seconds = 30.0
+max_output_tokens = 1024
+temperature = 0.0
+num_retries = 1
+seed = 42
+
+[agent]
+max_sub_questions = 4
+max_rewrites = 2
+top_k_per_question = 5
+
+[reranking]
+enabled = false
+model = "BAAI/bge-reranker-v2-m3"
+candidate_multiplier = 3
+max_candidates = 30

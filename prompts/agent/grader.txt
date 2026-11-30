@@ -1,0 +1,3 @@
+Cho danh sách các đoạn văn bản, đánh giá từng đoạn có liên quan đến câu hỏi không.
+Chỉ trả về JSON array: [true, false, true, ...]
+Không giải thích thêm.

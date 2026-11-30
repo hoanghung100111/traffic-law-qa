@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Tra cứu luật giao thông</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><div class="topbar-inner"><a class="brand" href="/" aria-label="Trang chủ tra cứu luật giao thông"><span class="brand-mark">§</span><span>Luật giao thông<small>TRA CỨU PHÁP LUẬT</small></span></a><span class="header-note">Cơ sở dữ liệu pháp lý Việt Nam</span></div></header>
+  <main class="layout">
+    <section class="intro" aria-labelledby="page-title"><span class="eyebrow">TRA CỨU CÓ CĂN CỨ</span><h1 id="page-title">Hiểu quy định.<br><em>Vững vàng trên đường.</em></h1><p>Đặt câu hỏi về giao thông đường bộ và xem các điều khoản liên quan trong cơ sở dữ liệu.</p></section>
+    <section class="workspace" aria-label="Tra cứu">
+      <div class="search-panel"><div class="panel-heading"><div><span class="section-label">BẮT ĐẦU TỪ ĐÂY</span><h2>Bạn cần tìm hiểu điều gì?</h2></div><span class="icon" aria-hidden="true">✳</span></div><form id="query-form"><label for="query">Câu hỏi của bạn</label><textarea id="query" name="query" maxlength="2000" rows="4" required placeholder="Ví dụ: Đi xe máy không đội mũ bảo hiểm bị xử phạt như thế nào?"></textarea><div class="form-footer"><span>Viết rõ loại phương tiện và tình huống để tìm căn cứ phù hợp.</span><button id="submit" type="submit">Tra cứu <span aria-hidden="true">⌕</span></button></div></form><div class="suggestions"><span>Gợi ý câu hỏi</span><div><button type="button" class="suggestion">Xe máy vượt đèn đỏ bị phạt thế nào?</button><button type="button" class="suggestion">Không có giấy phép lái xe bị xử lý ra sao?</button></div></div></div>
+      <aside class="side-panel"><span class="section-label">LƯU Ý KHI TRA CỨU</span><h2>Mỗi tình huống<br>đều có chi tiết riêng.</h2><p>Mức xử lý có thể thay đổi theo phương tiện, hành vi, thời điểm và các tình tiết liên quan.</p><div class="side-divider"></div><div class="side-item"><span>01</span><p><strong>Mô tả cụ thể</strong><br>Đề cập loại xe, hành vi và thời điểm xảy ra.</p></div><div class="side-item"><span>02</span><p><strong>Kiểm tra căn cứ</strong><br>Đối chiếu điều khoản và hiệu lực văn bản trước khi áp dụng.</p></div></aside>
+    </section>
+    <section id="result" class="result" aria-live="polite" hidden><div class="result-heading"><div><span class="section-label">KẾT QUẢ TRA CỨU</span><h2>Thông tin liên quan</h2></div><span id="result-status" class="result-status"></span></div><p id="result-query" class="result-query"></p><div id="answer" class="answer"></div><div id="citations-wrap" hidden><h3>Căn cứ được dẫn</h3><ul id="citations"></ul></div></section>
+    <p id="message" class="message" role="status" aria-live="polite"></p>
+  </main>
+  <footer><div><span>§ &nbsp; Luật giao thông</span><p>Thông tin phục vụ tra cứu. Hãy đối chiếu văn bản chính thức và hiệu lực tại thời điểm áp dụng.</p></div></footer>
+</body></html>

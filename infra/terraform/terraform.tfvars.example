@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and populate real cloud values.
+project_id         = "your-gcp-project-id"
+region             = "asia-southeast1"
+image_digest       = "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+qdrant_url         = "https://your-cluster.cloud.qdrant.io"
+qdrant_collection  = "traffic_law_vn_v1"
+litellm_model      = "gemini/gemini-2.0-flash-lite"
+embedding_provider = "litellm"
+reranking_enabled  = false
+google_client_id   = "your-oauth-client-id.apps.googleusercontent.com"
+enable_redis       = false

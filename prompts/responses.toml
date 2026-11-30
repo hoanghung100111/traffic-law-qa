@@ -1,0 +1,4 @@
+out_of_scope_answer = "Xin lỗi, tôi chỉ có thể trả lời các câu hỏi liên quan đến luật giao thông đường bộ Việt Nam."
+no_chunks_answer = "Không tìm thấy thông tin liên quan trong cơ sở dữ liệu pháp lý."
+insufficient_evidence_answer = "Không tìm thấy đủ căn cứ trong cơ sở dữ liệu pháp lý."
+default_session_title = "Cuộc trò chuyện mới"

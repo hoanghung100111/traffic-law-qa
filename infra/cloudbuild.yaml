@@ -1,136 +1,35 @@
-# infra/cloudbuild.yaml
-# CI/CD pipeline: build → push → eval → deploy
-# Trigger: push vào main branch
-
 substitutions:
   _REGION: asia-southeast1
   _REPO: traffic-law-qa
-  _GATEWAY_URL: ""   # điền sau khi deploy lần đầu
+  _IMAGE_NAME: traffic-law-qa
 
 steps:
-  # ── BUILD 4 IMAGES SONG SONG ────────────────────────────────
-  - id: build-embedder
-    name: gcr.io/cloud-builders/docker
-    args:
-      - build
-      - -f services/embedder/Dockerfile
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/embedder:$COMMIT_SHA
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/embedder:latest
-      - .
-    waitFor: ["-"]
-
-  - id: build-retriever
-    name: gcr.io/cloud-builders/docker
-    args:
-      - build
-      - -f services/retriever/Dockerfile
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/retriever:$COMMIT_SHA
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/retriever:latest
-      - .
-    waitFor: ["-"]
-
-  - id: build-agent
-    name: gcr.io/cloud-builders/docker
-    args:
-      - build
-      - -f services/agent/Dockerfile
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/agent:$COMMIT_SHA
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/agent:latest
-      - .
-    waitFor: ["-"]
-
-  - id: build-gateway
-    name: gcr.io/cloud-builders/docker
-    args:
-      - build
-      - -f services/gateway/Dockerfile
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/gateway:$COMMIT_SHA
-      - -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/gateway:latest
-      - .
-    waitFor: ["-"]
-
-  # ── PUSH IMAGES ──────────────────────────────────────────────
-  - id: push-images
-    name: gcr.io/cloud-builders/docker
-    entrypoint: bash
+  - id: quality-gate
+    name: ghcr.io/astral-sh/uv:0.12.3-python3.11-bookworm-slim
+    entrypoint: sh
     args:
       - -c
       - |
-        docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/embedder:$COMMIT_SHA
-        docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/retriever:$COMMIT_SHA
-        docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/agent:$COMMIT_SHA
-        docker push ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/gateway:$COMMIT_SHA
-    waitFor:
-      - build-embedder
-      - build-retriever
-      - build-agent
-      - build-gateway
+        uv sync --frozen
+        uv lock --check
+        uv run --no-sync ruff check .
+        uv run --no-sync ruff format --check .
+        uv run --no-sync mypy src
+        uv run --no-sync pytest --cov=traffic_law_qa --cov-fail-under=80
 
-  # ── DEPLOY THEO THỨ TỰ PHỤ THUỘC ────────────────────────────
-  - id: deploy-embedder
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk
-    entrypoint: gcloud
+  - id: build-candidate-image
+    name: gcr.io/cloud-builders/docker
     args:
-      - run deploy embedder
-      - --image ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/embedder:$COMMIT_SHA
-      - --region ${_REGION}
-      - --platform managed
-    waitFor: [push-images]
+      - build
+      - -f
+      - Dockerfile
+      - -t
+      - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE_NAME}:$COMMIT_SHA
+      - .
+    waitFor: ["quality-gate"]
 
-  - id: deploy-retriever
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk
-    entrypoint: gcloud
-    args:
-      - run deploy retriever
-      - --image ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/retriever:$COMMIT_SHA
-      - --region ${_REGION}
-      - --platform managed
-    waitFor: [deploy-embedder]
-
-  - id: deploy-agent
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk
-    entrypoint: gcloud
-    args:
-      - run deploy agent
-      - --image ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/agent:$COMMIT_SHA
-      - --region ${_REGION}
-      - --platform managed
-    waitFor: [deploy-retriever]
-
-  # ── EVAL GATE trước khi deploy gateway ───────────────────────
-  - id: eval-gate
-    name: python:3.11-slim
-    entrypoint: bash
-    args:
-      - -c
-      - |
-        pip install httpx -q
-        export GATEWAY_URL=${_GATEWAY_URL}
-        python eval/run_eval.py
-        SCORE=$(python -c "import json; d=json.load(open('eval/results.json')); print(d['avg_score'])")
-        echo "Eval score: $SCORE"
-        python -c "
-        import json, sys
-        d = json.load(open('eval/results.json'))
-        baseline = json.load(open('eval/baseline_scores.json'))
-        if d['avg_score'] < baseline['avg_score'] - 0.05:
-            print(f'FAIL: score {d[\"avg_score\"]:.3f} < baseline {baseline[\"avg_score\"]:.3f} - 5%')
-            sys.exit(1)
-        print(f'PASS: score {d[\"avg_score\"]:.3f}')
-        "
-    waitFor: [deploy-agent]
-
-  # ── DEPLOY GATEWAY (sau khi eval pass) ───────────────────────
-  - id: deploy-gateway
-    name: gcr.io/google.com/cloudsdktool/cloud-sdk
-    entrypoint: gcloud
-    args:
-      - run deploy gateway
-      - --image ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/gateway:$COMMIT_SHA
-      - --region ${_REGION}
-      - --platform managed
-    waitFor: [eval-gate]
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/${_IMAGE_NAME}:$COMMIT_SHA
 
 options:
   logging: CLOUD_LOGGING_ONLY
-  machineType: E2_HIGHCPU_8

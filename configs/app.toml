@@ -1,0 +1,44 @@
+[server]
+host = "0.0.0.0"
+port = 8000
+deployment_mode = "unified"
+cors_origins = ["http://localhost:3000", "http://localhost:8000"]
+max_query_length = 2000
+request_body_limit_bytes = 16384
+
+[security]
+internal_auth_mode = "none"
+google_auth_timeout_seconds = 5.0
+rate_limit_enabled = true
+query_rate_limit_per_minute = 30
+chat_rate_limit_per_minute = 20
+rate_limit_window_seconds = 60
+
+[cache]
+backend = "redis"
+version = "v1"
+ttl_seconds = 86400
+socket_timeout_seconds = 0.25
+
+[database]
+backend = "sqlite"
+sqlite_path = "data/chat.sqlite3"
+connect_timeout_seconds = 5.0
+max_sessions_page = 100
+max_messages_page = 100
+
+[services]
+embedder_url = "http://localhost:8001"
+retriever_url = "http://localhost:8002"
+agent_url = "http://localhost:8003"
+embedder_timeout_seconds = 10.0
+retriever_timeout_seconds = 15.0
+agent_timeout_seconds = 60.0
+
+[paths]
+web_dir = "web"
+prompts_dir = "prompts"
+sql_dir = "configs/sql"
+law_chunks_path = "data/all_chunks_final.jsonl"
+decree_chunks_path = "data/nd168_chunks_v5.jsonl"
+eval_cases_path = "data/eval_test_cases.json"

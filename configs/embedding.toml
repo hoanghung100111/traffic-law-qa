@@ -1,0 +1,7 @@
+provider = "local_torch"
+model_name = "AITeamVN/Vietnamese_Embedding"
+model_revision = "main"
+max_length = 512
+batch_size = 32
+max_texts_per_request = 64
+dimension = 1024

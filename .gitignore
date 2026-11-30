@@ -1,13 +1,51 @@
-# .gitignore
+# Python & uv environments
 venv/
+.venv/
+.uv-cache/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Frontend build & dependencies
+node_modules/
+.next/
+frontend/.next/
+frontend/node_modules/
+
+# Secrets & environment configs
 .env
-infra/terraform/terraform.tfvars
-infra/terraform/.terraform/
-infra/terraform/*.tfstate
-infra/terraform/*.tfstate.backup
-eval/results.json
-services/embedder/qdrant.txt
 .env.*
 !.env.example
+!frontend/.env.example
+infra/terraform/*.tfvars
+!infra/terraform/terraform.tfvars.example
+infra/terraform/.terraform/
+infra/terraform/*.tfstate
+infra/terraform/*.tfstate.*
+services/embedder/qdrant.txt
+
+# Mutable runtime data, model weights & local artifacts
+models/
+*.sqlite3
+*.sqlite3-*
+eval/results.json
+data/*_results.json
+data/latency_report.json
+
+# Internal agent instructions & WIP draft notes (never publish)
+AGENTS.md
+CLAUDE.md
+SYSTEM_DESIGN_RULEBOOK.md
+docs/architecture/REFACTOR_NOTES.md
+docs/architecture/END_TO_END_DELIVERY.md
+docs/architecture/ENVIRONMENTS_AND_OPERATIONS.md
+docs/architecture/INFERENCE_RUNTIME.md
+docs/security/PENTEST_SCOPE.md
