@@ -12,6 +12,9 @@ from fastapi import FastAPI
 from traffic_law_qa.adapters.cache.memory_cache_adapter import MemoryCacheAdapter
 from traffic_law_qa.adapters.cache.redis_cache_adapter import RedisCacheAdapter
 from traffic_law_qa.adapters.embedding.http_embedding_adapter import HttpEmbeddingAdapter
+from traffic_law_qa.adapters.embedding.memoized_embedding_adapter import (
+    MemoizedDenseEmbeddingAdapter,
+)
 from traffic_law_qa.adapters.http.app_factory import create_http_app
 from traffic_law_qa.adapters.http.chat_router import build_chat_router
 from traffic_law_qa.adapters.http.internal_routers import build_internal_router
@@ -34,17 +37,19 @@ from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
 from traffic_law_qa.domain.incident_diagnostician import SloPolicy
 from traffic_law_qa.domain.query_classifier import QueryClassifier
+from traffic_law_qa.domain.semantic_cache import GuardedSemanticCache
 from traffic_law_qa.domain.telemetry_aggregator import TelemetryAggregator
 from traffic_law_qa.ports.cache_port import AnswerCachePort
 from traffic_law_qa.ports.chat_port import ChatRepositoryPort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
-from traffic_law_qa.ports.llm_port import LegalAgentPort
+from traffic_law_qa.ports.llm_port import LegalAgentPort, TextGenerationPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
 from traffic_law_qa.rag_wiring import (
     build_agent_adapter,
     build_dense_embedder,
     build_query_analyzer,
     build_retriever_use_case,
+    build_text_generator,
 )
 
 ServiceRole = Literal["unified", "gateway", "retriever", "embedder", "agent"]
@@ -116,6 +121,7 @@ def build_production_container(
         client_id=settings.security.google_client_id,
         timeout_seconds=settings.security.google_auth_timeout_seconds,
     )
+    medium_synth: TextGenerationPort | None = None
     if role == "gateway" or settings.server.deployment_mode == "distributed":
         targets = [
             settings.services.embedder_url,
@@ -125,11 +131,13 @@ def build_production_container(
         auth = build_internal_http_auth(settings.security.internal_auth_mode, targets)
         client = httpx.Client(auth=auth, event_hooks={"request": [inject_outbound_request_id]})
         closers.append(client.close)
-        dense_port: DenseEmbeddingPort = HttpEmbeddingAdapter(
-            client=client,
-            base_url=settings.services.embedder_url,
-            timeout_seconds=settings.services.embedder_timeout_seconds,
-            dimension=settings.embedding.dimension,
+        dense_port: DenseEmbeddingPort = MemoizedDenseEmbeddingAdapter(
+            HttpEmbeddingAdapter(
+                client=client,
+                base_url=settings.services.embedder_url,
+                timeout_seconds=settings.services.embedder_timeout_seconds,
+                dimension=settings.embedding.dimension,
+            )
         )
         retriever_port: ChunkRetrievalPort = HttpChunkRetrievalAdapter(
             client=client,
@@ -151,7 +159,8 @@ def build_production_container(
         dense_port = build_dense_embedder(settings)
         retriever_uc = build_retriever_use_case(settings, dense_port, qdrant, analyzer)
         retriever_port = retriever_uc
-        agent_port = build_agent_adapter(settings, retriever_uc)
+        medium_synth = build_text_generator(settings)
+        agent_port = build_agent_adapter(settings, retriever_uc, text_model=medium_synth)
         internal_routers = [
             build_internal_router(embedder=dense_port, retriever=retriever_uc, agent=agent_port)
         ]
@@ -162,6 +171,7 @@ def build_production_container(
         prototypes=settings.classifier.prototypes,
         prototype_embeddings=dense_port.embed_documents(cls_examples),
         keywords=settings.classifier.keywords,
+        conformal_quantile=settings.classifier.conformal_quantile,
     )
     jev_classifier = None
     if settings.classifier.jev_api_key:
@@ -174,6 +184,12 @@ def build_production_container(
             timeout=settings.classifier.jev_timeout_seconds,
             min_confidence=settings.classifier.jev_min_confidence,
         )
+    semantic_cache = GuardedSemanticCache(
+        version=f"{settings.cache.version}:{settings.embedding.model_name}",
+        similarity_threshold=settings.cache.semantic_threshold,
+        ttl_seconds=settings.cache.ttl_seconds,
+        enabled=settings.cache.backend != "disabled" and settings.cache.semantic_enabled,
+    )
     slo_cfg = settings.ops.slo
     slo_policy = SloPolicy(**slo_cfg.model_dump())
     telemetry = TelemetryAggregator(
@@ -193,6 +209,10 @@ def build_production_container(
         query_analyzer=analyzer,
         telemetry=telemetry,
         jev_classifier=jev_classifier,
+        semantic_cache=semantic_cache,
+        medium_synthesizer=medium_synth,
+        synthesizer_prompt=settings.prompts.get("synthesizer", ""),
+        jev_escalation_only=settings.classifier.jev_escalation_only,
     )
     chat_uc = ManageChatUseCase(
         repository=_build_chat_repository(settings),

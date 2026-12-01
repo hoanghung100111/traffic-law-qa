@@ -10,15 +10,17 @@ _SPLIT_SUFFIX = re.compile(r"^(.+)_p\d+$")
 
 
 class LegalReferenceGraph:
-    """Maintains bidirectional statutory citation edges plus split-chunk siblings."""
+    """Maintains bidirectional statutory citation edges plus weighted PPR adjacency."""
 
     def __init__(
         self,
         forward_refs: dict[str, tuple[str, ...]],
+        reverse_refs: dict[str, tuple[str, ...]],
         point_deduction_refs: dict[str, tuple[str, ...]],
         split_siblings: dict[str, tuple[str, ...]],
     ) -> None:
         self._forward = forward_refs
+        self._reverse = reverse_refs
         self._point_refs = point_deduction_refs
         self._siblings = split_siblings
 
@@ -27,6 +29,7 @@ class LegalReferenceGraph:
         """Build citation adjacency tables directly from normalized CorpusChunks."""
         known_ids = {chunk.chunk_id for chunk in chunks}
         forward: dict[str, list[str]] = {}
+        reverse: dict[str, list[str]] = {}
         reverse_points: dict[str, list[str]] = {}
         split_groups: dict[str, list[str]] = {}
 
@@ -44,7 +47,10 @@ class LegalReferenceGraph:
                 if isinstance(ref, str) and ref in known_ids and ref != cid
             ]
             if valid_refs:
-                forward[cid] = list(dict.fromkeys(valid_refs))
+                dedup_refs = list(dict.fromkeys(valid_refs))
+                forward[cid] = dedup_refs
+                for target in dedup_refs:
+                    reverse.setdefault(target, []).append(cid)
 
             is_supplementary = (
                 chunk.payload.get("loai_van_ban") == "nghi_dinh"
@@ -79,6 +85,7 @@ class LegalReferenceGraph:
 
         return cls(
             forward_refs={k: tuple(dict.fromkeys(v)) for k, v in forward.items()},
+            reverse_refs={k: tuple(dict.fromkeys(v)) for k, v in reverse.items()},
             point_deduction_refs={k: tuple(dict.fromkeys(v)) for k, v in reverse_points.items()},
             split_siblings=siblings_map,
         )
@@ -100,3 +107,26 @@ class LegalReferenceGraph:
         if include_forward_refs:
             linked.extend(self._forward.get(chunk_id, ()))
         return tuple(dict.fromkeys(linked))
+
+    def weighted_neighbors(
+        self,
+        chunk_id: str,
+        *,
+        include_point_deduction: bool = True,
+        include_split_siblings: bool = True,
+        include_forward_refs: bool = True,
+    ) -> list[tuple[str, float]]:
+        """Return weighted outgoing citation edges for Personalized PageRank propagation."""
+        weights: dict[str, float] = {}
+        if include_split_siblings:
+            for sib in self._siblings.get(chunk_id, ()):
+                weights[sib] = max(weights.get(sib, 0.0), 1.0)
+        if include_point_deduction:
+            for pt in self._point_refs.get(chunk_id, ()):
+                weights[pt] = max(weights.get(pt, 0.0), 0.90)
+        if include_forward_refs:
+            for ref in self._forward.get(chunk_id, ()):
+                weights[ref] = max(weights.get(ref, 0.0), 0.55)
+            for rev in self._reverse.get(chunk_id, ()):
+                weights[rev] = max(weights.get(rev, 0.0), 0.35)
+        return list(weights.items())

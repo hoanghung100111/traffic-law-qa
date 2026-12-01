@@ -1,15 +1,71 @@
 """Pure domain rules governing bounded query decomposition, grading, rewriting."""
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from traffic_law_qa.domain.entities import RetrievedChunk
 from traffic_law_qa.domain.exceptions import ValidationError
 
+_VEHICLE_SUBJECT_RE = re.compile(
+    r"\b(người\s+(?:lái|điều\s+khiển)\s+xe\s+(?:máy|mô\s+tô|ô\s+tô)|"
+    r"xe\s+máy\s+chuyên\s+dùng|xe\s+máy|mô\s+tô|ô\s+tô|xe\s+tải|xe\s+con|xe\s+đạp)\b",
+    re.IGNORECASE | re.UNICODE,
+)
+_TRAILING_QUESTION_RE = re.compile(
+    r"\s*(?:thì\s+)?(?:bị\s+)?(?:xử\s+phạt|phạt\s+tổng\s+cộng|phạt\s+tiền|phạt|xử\s+lý)"
+    r"[^,;]*$",
+    re.IGNORECASE | re.UNICODE,
+)
+_VUA_SPLIT_RE = re.compile(r"\bvừa\s+", re.IGNORECASE | re.UNICODE)
+_CONJ_SPLIT_RE = re.compile(
+    r"\s*(?:đồng\s+thời|kèm\s+theo|cộng\s+thêm|lại\s+còn|và\s+lỗi)\s*",
+    re.IGNORECASE | re.UNICODE,
+)
+
 
 class AgentWorkflowRules:
     """Stateless domain invariants for the multi-step legal reasoning loop."""
+
+    @staticmethod
+    def split_compound_query(query: str, limit: int = 4) -> list[str] | None:
+        """Deterministically split multi-violation Vietnamese queries with zero LLM calls."""
+        cleaned = query.strip()
+        if not cleaned or limit < 2:
+            return None
+        veh_match = _VEHICLE_SUBJECT_RE.search(cleaned)
+        subject = veh_match.group(1).strip() if veh_match else ""
+        stripped = _TRAILING_QUESTION_RE.sub("", cleaned).strip(" ?!.,;")
+
+        parts: list[str] = []
+        vua_parts = _VUA_SPLIT_RE.split(stripped)
+        if len(vua_parts) >= 3:
+            raw_clauses = vua_parts[1:]
+            parts = [c.strip(" ,;") for c in raw_clauses if len(c.strip(" ,;")) >= 4]
+        else:
+            conj_parts = _CONJ_SPLIT_RE.split(stripped)
+            if len(conj_parts) >= 2:
+                parts = [c.strip(" ,;") for c in conj_parts if len(c.strip(" ,;")) >= 4]
+
+        if len(parts) < 2:
+            return None
+
+        normalized: list[str] = []
+        for clause in parts[:limit]:
+            has_subject = bool(_VEHICLE_SUBJECT_RE.search(clause))
+            enriched = f"{subject} {clause}".strip() if (subject and not has_subject) else clause
+            if enriched not in normalized:
+                normalized.append(enriched)
+        return normalized if len(normalized) >= 2 else None
+
+    @staticmethod
+    def filter_by_score_threshold(
+        chunks: Sequence[RetrievedChunk],
+        min_score: float,
+    ) -> list[RetrievedChunk]:
+        """Filter chunks by calibrated relevance score without invoking an LLM grader."""
+        return [chunk for chunk in chunks if chunk.score >= min_score]
 
     @staticmethod
     def active_retrievals(

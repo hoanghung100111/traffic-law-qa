@@ -1,7 +1,7 @@
-"""Qdrant hybrid search adapter executing dense-sparse RRF fusion queries."""
+"""Qdrant hybrid search adapter executing DBSF or RRF dense-sparse fusion queries."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal
 
 from qdrant_client.models import (
     FieldCondition,
@@ -10,6 +10,8 @@ from qdrant_client.models import (
     FusionQuery,
     MatchValue,
     Prefetch,
+    QuantizationSearchParams,
+    SearchParams,
     SparseVector,
 )
 
@@ -19,17 +21,31 @@ from traffic_law_qa.domain.value_objects import LegalSource, SparseQuery
 
 
 class QdrantSearchAdapter:
-    """Queries Qdrant using Reciprocal Rank Fusion over dense plus sparse vectors."""
+    """Queries Qdrant using Distribution-Based Score Fusion or Reciprocal Rank Fusion."""
 
     def __init__(
         self,
         client: Any,
         collection: str,
         prefetch_multiplier: int = 2,
+        fusion_mode: Literal["dbsf", "rrf"] = "dbsf",
+        quantization_rescore: bool = False,
+        quantization_oversampling: float = 2.0,
     ) -> None:
         self._client = client
         self._collection = collection
         self._prefetch_multiplier = prefetch_multiplier
+        self._fusion = Fusion.DBSF if fusion_mode == "dbsf" else Fusion.RRF
+        self._search_params = (
+            SearchParams(
+                quantization=QuantizationSearchParams(
+                    rescore=True,
+                    oversampling=quantization_oversampling,
+                )
+            )
+            if quantization_rescore
+            else None
+        )
 
     def search(
         self,
@@ -58,15 +74,19 @@ class QdrantSearchAdapter:
                 filter=condition,
             ),
         ]
+        query_kwargs: dict[str, Any] = {
+            "collection_name": self._collection,
+            "prefetch": prefetch,
+            "query": FusionQuery(fusion=self._fusion),
+            "limit": top_k,
+            "query_filter": condition,
+            "with_payload": True,
+        }
+        if self._search_params is not None:
+            query_kwargs["search_params"] = self._search_params
+
         try:
-            response = self._client.query_points(
-                collection_name=self._collection,
-                prefetch=prefetch,
-                query=FusionQuery(fusion=Fusion.RRF),
-                limit=top_k,
-                query_filter=condition,
-                with_payload=True,
-            )
+            response = self._client.query_points(**query_kwargs)
         except Exception as exc:  # noqa: BLE001
             raise DependencyUnavailableError("Qdrant vector search failed") from exc
 

@@ -14,7 +14,7 @@ from traffic_law_qa.config.loader import SettingsLoader
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Create CLI argument parser for serve, index, manifest, latency, eval, gate."""
+    """Create CLI argument parser for serve, index, manifest, latency, eval, ops."""
     parser = argparse.ArgumentParser(prog="traffic-law-qa")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -30,6 +30,14 @@ def build_parser() -> argparse.ArgumentParser:
     index_cmd = sub.add_parser("index", help="Validate legal corpus or index into Qdrant")
     index_cmd.add_argument("--validate-only", action="store_true")
     index_cmd.add_argument("--recreate", action="store_true")
+
+    alias_cmd = sub.add_parser(
+        "switch-alias",
+        help="Atomically switch Qdrant collection alias for zero-downtime model upgrades",
+    )
+    alias_cmd.add_argument("--alias", required=True)
+    alias_cmd.add_argument("--target", required=True)
+    alias_cmd.add_argument("--previous", default=None)
 
     sub.add_parser("manifest", help="Output deterministic SHA-256 corpus provenance manifest")
 
@@ -50,6 +58,10 @@ def build_parser() -> argparse.ArgumentParser:
     gate_cmd.add_argument("baseline", type=Path)
 
     sub.add_parser("ablation", help="Run reproducible 4-stage RAG accuracy plus latency ablation")
+    sub.add_parser(
+        "matrix-benchmark",
+        help="Compare fusion, PPR graph, agent tiers with paired bootstrap plus Pareto frontier",
+    )
     sub.add_parser("dataops-audit", help="Enforce TFDV-style corpus schema, skew, reference audit")
     mlops_cmd = sub.add_parser("mlops-gate", help="Enforce multi-metric MLOps promotion gate")
     mlops_cmd.add_argument("--report", type=Path, default=None, help="Optional ablation JSON file")
@@ -90,6 +102,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(json.dumps({"validated_or_indexed_chunks": count}) + "\n")
         return 0
 
+    if args.command == "switch-alias":
+        switched = operations.run_qdrant_alias_cutover(
+            settings,
+            alias_name=args.alias,
+            target_collection=args.target,
+            previous_collection=args.previous,
+        )
+        sys.stdout.write(json.dumps(switched, ensure_ascii=False) + "\n")
+        return 0
+
     if args.command == "manifest":
         manifest = operations.generate_corpus_manifest(settings)
         sys.stdout.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
@@ -124,6 +146,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "ablation":
         report = ablation_runner.run_ablation_benchmark(settings)
         sys.stdout.write(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+        return 0
+
+    if args.command == "matrix-benchmark":
+        matrix = operations.run_model_matrix_benchmark(settings)
+        sys.stdout.write(json.dumps(matrix, ensure_ascii=False, indent=2) + "\n")
         return 0
 
     if args.command == "dataops-audit":

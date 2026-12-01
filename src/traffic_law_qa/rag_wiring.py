@@ -1,10 +1,13 @@
-"""RAG component wiring assembling embedders, structural boosters, graph, agent."""
+"""RAG component wiring assembling embedders, structural boosters, PPR graph, agent."""
 
 from typing import Any
 
 from traffic_law_qa.adapters.embedding.fastembed_dense_adapter import FastEmbedDenseAdapter
 from traffic_law_qa.adapters.embedding.fastembed_sparse_adapter import FastEmbedSparseAdapter
 from traffic_law_qa.adapters.embedding.litellm_embedding_adapter import LiteLLMEmbeddingAdapter
+from traffic_law_qa.adapters.embedding.memoized_embedding_adapter import (
+    MemoizedDenseEmbeddingAdapter,
+)
 from traffic_law_qa.adapters.embedding.torch_embedding_adapter import TorchEmbeddingAdapter
 from traffic_law_qa.adapters.llm.langgraph_agent_adapter import LangGraphAgentAdapter
 from traffic_law_qa.adapters.llm.litellm_generation_adapter import LiteLLMGenerationAdapter
@@ -21,7 +24,7 @@ from traffic_law_qa.domain.source_router import SourceRouter
 from traffic_law_qa.domain.structural_booster import BoostWeights, StructuralBooster
 from traffic_law_qa.ports.corpus_graph_port import ChunkLookupPort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
-from traffic_law_qa.ports.llm_port import LegalAgentPort
+from traffic_law_qa.ports.llm_port import LegalAgentPort, TextGenerationPort
 from traffic_law_qa.ports.reranker_port import RerankerPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
 
@@ -56,26 +59,28 @@ def build_structural_booster(settings: AppSettings) -> StructuralBooster | None:
 
 
 def build_dense_embedder(settings: AppSettings) -> DenseEmbeddingPort:
-    """Instantiate configured dense embedding adapter."""
+    """Instantiate configured dense embedding adapter wrapped with query memoization."""
     if settings.embedding.provider == "fastembed":
         from fastembed import TextEmbedding
 
         onnx_model = TextEmbedding(model_name=settings.embedding.model_name)
         sample_dim = len(next(iter(onnx_model.embed(["probe"]))).tolist())
-        return FastEmbedDenseAdapter(
+        raw_fast: DenseEmbeddingPort = FastEmbedDenseAdapter(
             model=onnx_model,
             dimension=sample_dim,
             max_texts=settings.embedding.max_texts_per_request,
         )
+        return MemoizedDenseEmbeddingAdapter(raw_fast)
     if settings.embedding.provider == "litellm":
         from litellm import embedding as litellm_embedding
 
-        return LiteLLMEmbeddingAdapter(
+        raw_cloud: DenseEmbeddingPort = LiteLLMEmbeddingAdapter(
             model=settings.embedding.model_name,
             dimension=settings.embedding.dimension,
             timeout_seconds=settings.inference.generation.timeout_seconds,
             embedding_fn=litellm_embedding,
         )
+        return MemoizedDenseEmbeddingAdapter(raw_cloud)
     import torch
     from transformers import AutoModel, AutoTokenizer
 
@@ -83,13 +88,14 @@ def build_dense_embedder(settings: AppSettings) -> DenseEmbeddingPort:
     rev = settings.embedding.model_revision
     tokenizer = AutoTokenizer.from_pretrained(settings.embedding.model_name, revision=rev)
     model = AutoModel.from_pretrained(settings.embedding.model_name, revision=rev).to(device).eval()
-    return TorchEmbeddingAdapter(
+    raw_torch: DenseEmbeddingPort = TorchEmbeddingAdapter(
         tokenizer=tokenizer,
         model=model,
         device=device,
         max_length=settings.embedding.max_length,
         max_texts=settings.embedding.max_texts_per_request,
     )
+    return MemoizedDenseEmbeddingAdapter(raw_torch)
 
 
 def build_retriever_use_case(
@@ -98,7 +104,7 @@ def build_retriever_use_case(
     qdrant_client: Any,
     analyzer: LegalQueryAnalyzer,
 ) -> RetrieveChunksUseCase:
-    """Assemble RetrieveChunksUseCase with boost, gated rerank, reference graph."""
+    """Assemble RetrieveChunksUseCase with DBSF fusion, boost, gated rerank, PPR graph."""
     from fastembed import SparseTextEmbedding
 
     proto_texts = [t for items in settings.retriever.source_prototypes.values() for t in items]
@@ -122,7 +128,8 @@ def build_retriever_use_case(
         )
     graph: LegalReferenceGraph | None = None
     lookup: ChunkLookupPort | None = None
-    if settings.retriever.graph_expansion.enabled and settings.paths.law_chunks_path.is_file():
+    graph_cfg = settings.retriever.graph_expansion
+    if graph_cfg.enabled and settings.paths.law_chunks_path.is_file():
         corpus = JsonlCorpusLoader(
             settings.paths.law_chunks_path,
             settings.paths.decree_chunks_path,
@@ -141,28 +148,30 @@ def build_retriever_use_case(
             client=qdrant_client,
             collection=settings.retriever.collection,
             prefetch_multiplier=settings.retriever.prefetch_multiplier,
+            fusion_mode=settings.retriever.fusion_mode,
+            quantization_rescore=settings.retriever.quantization != "none",
         ),
         reranker=reranker,
         query_analyzer=analyzer,
         structural_booster=build_structural_booster(settings),
         reference_graph=graph,
         chunk_lookup=lookup,
-        max_expanded_chunks=settings.retriever.graph_expansion.max_expanded_chunks,
+        max_expanded_chunks=graph_cfg.max_expanded_chunks,
         candidate_multiplier=settings.inference.reranking.candidate_multiplier,
-        max_candidates=settings.retriever.reranking.max_candidates
-        if hasattr(settings.retriever, "reranking")
-        else settings.inference.reranking.max_candidates,
+        max_candidates=settings.inference.reranking.max_candidates,
         max_top_k=settings.retriever.max_top_k,
         min_specific_results=settings.retriever.min_specific_results,
+        ppr_damping=graph_cfg.ppr_damping,
+        ppr_iterations=graph_cfg.ppr_iterations,
     )
 
 
-def build_agent_adapter(settings: AppSettings, retriever: ChunkRetrievalPort) -> LegalAgentPort:
-    """Assemble parallel-batched LangGraphAgentAdapter backed by LiteLLM."""
+def build_text_generator(settings: AppSettings) -> TextGenerationPort:
+    """Instantiate configured LiteLLM text generator."""
     from litellm import completion as litellm_completion
 
     gen = settings.inference.generation
-    model = LiteLLMGenerationAdapter(
+    return LiteLLMGenerationAdapter(
         model=gen.model,
         timeout_seconds=gen.timeout_seconds,
         max_output_tokens=gen.max_output_tokens,
@@ -170,12 +179,24 @@ def build_agent_adapter(settings: AppSettings, retriever: ChunkRetrievalPort) ->
         num_retries=gen.num_retries,
         completion_fn=litellm_completion,
     )
+
+
+def build_agent_adapter(
+    settings: AppSettings,
+    retriever: ChunkRetrievalPort,
+    text_model: TextGenerationPort | None = None,
+) -> LegalAgentPort:
+    """Assemble LangGraphAgentAdapter with deterministic split plus score grading."""
+    model = text_model or build_text_generator(settings)
+    ag_cfg = settings.inference.agent
     return LangGraphAgentAdapter(
         text_model=model,
         retriever=retriever,
         prompts=settings.prompts,
         insufficient_evidence_answer=settings.responses.insufficient_evidence_answer,
-        max_sub_questions=settings.inference.agent.max_sub_questions,
-        max_rewrites=settings.inference.agent.max_rewrites,
-        top_k_per_question=settings.inference.agent.top_k_per_question,
+        max_sub_questions=ag_cfg.max_sub_questions,
+        max_rewrites=ag_cfg.max_rewrites,
+        top_k_per_question=ag_cfg.top_k_per_question,
+        deterministic_decompose=ag_cfg.deterministic_decompose,
+        score_grader_threshold=ag_cfg.score_grader_threshold,
     )

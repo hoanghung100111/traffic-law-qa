@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Traffic Law QA · Adaptive Inference Cascade</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 1040px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Flowchart · Diagram Design</p>
+    <h1>4-Tier Latency-Optimal Inference &amp; LLM-Call Reduction Cascade</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1040 460" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="adaptive-inference-cascade-title adaptive-inference-cascade-desc">
+        <title id="adaptive-inference-cascade-title">4-Tier Latency-Optimal Inference Cascade</title>
+        <desc id="adaptive-inference-cascade-desc">Incoming legal queries pass through a single query analyzer and guarded semantic cache before a conformal router dispatches to zero-LLM extractive retrieval, single-pass medium synthesis, or a zero-LLM-graded complex agent.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+        <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+
+        <!-- Zone: Adaptive Execution Tiers -->
+        <rect x="720" y="36" width="288" height="388" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.12)" stroke-width="0.8"/>
+        <rect x="794" y="40" width="140" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="864" y="49" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">ADAPTIVE EXECUTION</text>
+
+        <!-- Connectors -->
+        <line x1="176" y1="228" x2="232" y2="228" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <line x1="316" y1="268" x2="316" y2="336" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <line x1="400" y1="228" x2="464" y2="228" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+
+        <line x1="556" y1="184" x2="556" y2="116" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <path d="M 648,208 H 684 Q 692,208 692,200 V 108 Q 692,100 700,100 H 744" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="648" y1="228" x2="744" y2="228" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <path d="M 648,248 H 684 Q 692,248 692,256 V 352 Q 692,360 700,360 H 744" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Connector Masks & Labels -->
+        <rect x="182" y="210" width="44" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="204" y="219" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">1x EMB</text>
+
+        <rect x="324" y="294" width="60" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="354" y="303" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HIT &lt;2MS</text>
+
+        <rect x="410" y="210" width="44" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="432" y="219" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MISS</text>
+
+        <rect x="564" y="144" width="76" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="602" y="153" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">UNCERTAIN</text>
+
+        <rect x="696" y="82" width="42" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="717" y="91" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EASY</text>
+
+        <rect x="668" y="210" width="56" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="696" y="219" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MEDIUM</text>
+
+        <rect x="696" y="366" width="42" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="717" y="375" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HARD</text>
+
+        <!-- Node 1: Query Analyzer -->
+        <rect x="32" y="188" width="144" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="32" y="188" width="144" height="80" rx="6" fill="rgba(79,93,117,0.08)" stroke="#5a6580" stroke-width="1"/>
+        <rect x="40" y="196" width="42" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+        <text x="61" y="205" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STAGE 0</text>
+        <text x="104" y="228" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Legal Analyzer</text>
+        <text x="104" y="246" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Slang · Citations</text>
+        <text x="104" y="260" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">1x Shared Vector</text>
+
+        <!-- Node 2: Guarded Semantic Cache -->
+        <rect x="232" y="188" width="168" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="232" y="188" width="168" height="80" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="240" y="196" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="262" y="205" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TIER 0</text>
+        <text x="316" y="228" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Guarded Cache</text>
+        <text x="316" y="246" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Exact + Cosine &gt;= 0.94</text>
+        <text x="316" y="260" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">Vehicle + Article Guard</text>
+
+        <!-- Node 3: Instant Cache Return -->
+        <rect x="232" y="336" width="168" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="232" y="336" width="168" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.24)" stroke-width="1"/>
+        <text x="316" y="366" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Instant Return</text>
+        <text x="316" y="384" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">0 LLM Calls · ~50% Traffic</text>
+
+        <!-- Node 4 (FOCAL): Conformal Multi-Signal Router -->
+        <rect x="464" y="184" width="184" height="88" rx="6" fill="#f5f5f5"/>
+        <rect x="464" y="184" width="184" height="88" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+        <rect x="472" y="192" width="48" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.45)" stroke-width="0.8"/>
+        <text x="496" y="201" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ROUTER</text>
+        <text x="556" y="226" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Conformal Router</text>
+        <text x="556" y="244" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Word-Boundary + Margin</text>
+        <text x="556" y="260" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">0 LLM · &lt;5ms Local</text>
+
+        <!-- Node 5: Hybrid Jev Escalation -->
+        <rect x="464" y="48" width="184" height="68" rx="6" fill="#f5f5f5"/>
+        <rect x="464" y="48" width="184" height="68" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.28)" stroke-width="1"/>
+        <rect x="472" y="56" width="46" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="495" y="65" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SYSTEM 1</text>
+        <text x="556" y="85" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Jev Decision Model</text>
+        <text x="556" y="103" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Escalation / Offline Distill</text>
+
+        <!-- Node 6: Tier 1 Extractive -->
+        <rect x="744" y="64" width="240" height="76" rx="6" fill="#f5f5f5"/>
+        <rect x="744" y="64" width="240" height="76" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="752" y="72" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="774" y="81" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TIER 1</text>
+        <text x="864" y="102" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Extractive Statutory Path</text>
+        <text x="864" y="120" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">DBSF + PPR · 0 LLM · ~100ms</text>
+
+        <!-- Node 7 (FOCAL 2): Tier 2 Single-Pass Medium Synthesis -->
+        <rect x="744" y="188" width="240" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="744" y="188" width="240" height="80" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+        <rect x="752" y="196" width="44" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.45)" stroke-width="0.8"/>
+        <text x="774" y="205" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TIER 2</text>
+        <text x="864" y="226" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Single-Pass Medium RAG</text>
+        <text x="864" y="244" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Multi-Vehicle Retrieve + SSE</text>
+        <text x="864" y="259" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">1 LLM Call (Down from 5)</text>
+
+        <!-- Node 8: Tier 3 Complex Agent -->
+        <rect x="744" y="316" width="240" height="84" rx="6" fill="#f5f5f5"/>
+        <rect x="744" y="316" width="240" height="84" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="752" y="324" width="44" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="774" y="333" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TIER 3</text>
+        <text x="864" y="356" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Score-Graded Legal Agent</text>
+        <text x="864" y="374" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Clause Split + Cross-Encoder</text>
+        <text x="864" y="389" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle">1-2 LLM Calls (Zero-LLM Grade)</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

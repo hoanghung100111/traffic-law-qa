@@ -11,6 +11,8 @@ seed = 42
 max_sub_questions = 4
 max_rewrites = 2
 top_k_per_question = 5
+deterministic_decompose = true
+score_grader_threshold = 0.35
 
 [reranking]
 enabled = false

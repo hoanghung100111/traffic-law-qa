@@ -1,6 +1,6 @@
 <div align="center">
 
-# Traffic Law QA — Hệ thống RAG Pháp lý Luật Giao thông Chuẩn Production
+# Traffic Law QA — Hệ thống RAG Pháp lý Chuẩn Production & Tối ưu Độ trễ Inference
 
 **Nền tảng Hỏi – Đáp Luật Giao thông Đường bộ Việt Nam theo Kiến trúc Hexagonal**
 *(Luật 35/2024/QH15 · Luật 36/2024/QH15 · Nghị định 168/2024/NĐ-CP)*
@@ -10,8 +10,9 @@
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![uv](https://img.shields.io/badge/Quản_lý_gói-uv-DE5FE9)
 ![Architecture](https://img.shields.io/badge/Kiến_trúc-Hexagonal_(Ports_%26_Adapters)-0A7EA4)
-![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(88_files)-2B5B84)
-![Tests](https://img.shields.io/badge/Tests-50_passed_(83.5%25_cov)-2EA44F)
+![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(95_files)-2B5B84)
+![Tests](https://img.shields.io/badge/Tests-65_passed_(83.0%25_cov)-2EA44F)
+![Diagrams](https://img.shields.io/badge/Diagrams-cathrynlavery%2Fdiagram--design-BF4520)
 ![Cloud](https://img.shields.io/badge/Cloud-GCP_Cloud_Run_%2B_Terraform-4285F4?logo=googlecloud&logoColor=white)
 
 </div>
@@ -21,364 +22,265 @@
 ## Mục lục
 
 1. [Tổng quan Hệ thống & Phạm vi Pháp lý](#1-tổng-quan-hệ-thống--phạm-vi-pháp-lý)
-2. [Kiến trúc Hệ thống (HLD & Hexagonal LLD)](#2-kiến-trúc-hệ-thống-hld--hexagonal-lld)
-3. [Cấu trúc Thư mục & Tách biệt Tài nguyên](#3-cấu-trúc-thư-mục--tách-biệt-tài-nguyên)
-4. [Kỹ thuật Tối ưu Độ chính xác RAG & Độ trễ Đuôi](#4-kỹ-thuật-tối-ưu-độ-chính-xác-rag--độ-trễ-đuôi)
+2. [Kiến trúc Hệ thống Chuẩn Biên tập (`diagram-design`)](#2-kiến-trúc-hệ-thống-chuẩn-biên-tập-diagram-design)
+3. [Kỹ thuật Tối ưu Độ trễ Inference & Cắt giảm Số lượt gọi LLM](#3-kỹ-thuật-tối-ưu-độ-trễ-inference--cắt-giảm-số-lượt-gọi-llm)
+4. [Thuật toán Truy xuất Thế hệ mới (`DBSF` + `HippoRAG-2 PPR`)](#4-thuật-toán-truy-xuất-thế-hệ-mới-dbsf--hipporag-2-ppr)
 5. [Thực nghiệm Benchmark & Bảng Ablation Tái lập được](#5-thực-nghiệm-benchmark--bảng-ablation-tái-lập-được)
-6. [Vận hành DataOps, MLOps & AIOps / SRE](#6-vận-hành-dataops-mlops--aiops--sre)
-7. [Tài liệu Cấu hình & Biến Môi trường](#7-tài-liệu-cấu-hình--biến-môi-trường)
-8. [Đặc tả HTTP API](#8-đặc-tả-http-api)
-9. [Sổ tay Lệnh CLI Vận hành](#9-sổ-tay-lệnh-cli-vận-hành)
-10. [Cơ chế Bảo mật & Độ tin cậy](#10-cơ-chế-bảo-mật--độ-tin-cậy)
-11. [Phát triển Cục bộ, Quality Gate & Triển khai Cloud Production](#11-phát-triển-cục-bộ-quality-gate--triển-khai-cloud-production)
-12. [Hồ sơ Quyết định Kiến trúc (ADRs)](#12-hồ-sơ-quyết-định-kiến-trúc-adrs)
+6. [DataOps Tự động, Versioning MLOps Zero-Downtime & Giám sát Drift AIOps](#6-dataops-tự-động-versioning-mlops-zero-downtime--giám-sát-drift-aiops)
+7. [Cấu trúc Thư mục & Tách biệt Tài nguyên](#7-cấu-trúc-thư-mục--tách-biệt-tài-nguyên)
+8. [Tài liệu Cấu hình & Biến Môi trường](#8-tài-liệu-cấu-hình--biến-môi-trường)
+9. [Đặc tả HTTP & SSE Streaming API](#9-đặc-tả-http--sse-streaming-api)
+10. [Sổ tay Lệnh CLI Vận hành](#10-sổ-tay-lệnh-cli-vận-hành)
+11. [Bảo mật, Quality Gate & Triển khai Cloud Production](#11-bảo-mật-quality-gate--triển-khai-cloud-production)
+12. [Hồ sơ Quyết định Kiến trúc (ADRs) & Nền tảng Big Tech Papers](#12-hồ-sơ-quyết-định-kiến-trúc-adrs--nền-tảng-big-tech-papers)
 
 ---
 
 ## 1. Tổng quan Hệ thống & Phạm vi Pháp lý
 
-**Traffic Law QA** là hệ thống backend Hỏi – Đáp (RAG & Agentic QA) chuẩn production cho hệ thống văn bản pháp luật giao thông đường bộ Việt Nam, được thiết kế bài bản theo các tiêu chuẩn kỹ thuật hệ thống lớn:
+**Traffic Law QA** là nền tảng backend RAG & Agentic QA chuẩn production chuyên biệt cho hệ thống pháp luật giao thông đường bộ Việt Nam, kết hợp chặt chẽ kiến trúc phần mềm sạch với các thuật toán tối ưu Inference và MLOps từ các bài báo khoa học Big Tech:
 
-- **Kiến trúc Hexagonal (Ports & Adapters) nghiêm ngặt:** Tầng `domain/` thuần 100% thư viện chuẩn Python (`0` thư viện ngoài), tách biệt bằng `ports/` (`Protocol`), điều phối qua `application/` Use Cases, cô lập hạ tầng trong `adapters/` (mỗi file một trách nhiệm) và nối tập trung tại một Composition Root duy nhất (`bootstrap.py`). Chiều phụ thuộc được cưỡng chế tự động bằng bài test phân tích AST trong CI.
-- **Tách biệt Tài nguyên tuyệt đối khỏi Mã nguồn:** Toàn bộ file cấu hình (`configs/*.toml`, `configs/sql/*.sql`), template prompt (`prompts/`) và dữ liệu văn bản (`data/*.jsonl`, `data/eval_test_cases.json`) nằm hoàn toàn ngoài `src/` và được validate fail-fast ngay lúc khởi động qua Pydantic.
-- **Tối ưu Độ chính xác & Độ trễ có cơ sở Khoa học:** Ứng dụng các nguyên lý từ *LegalBench-RAG*, *Anthropic Contextual Retrieval*, *LegalGraphRAG*, *CRAG*, *Adaptive-RAG* và *Speculative/Parallel RAG*: tăng `Hit@1` **12 lần** (`4.55% → 54.55%`), tăng `Recall@5` **`+40.91` điểm %** (`47.73% → 88.64%`), nâng `Grounding Score` lên **`95.45%`**, giảm **`45.6%`** độ trễ `Retrieval p95` và cắt **`44.4%`** số lượt gọi LLM ở Agent đa bước.
-- **Vòng đời Ops Khép kín trong 1 Monorepo Mô-đun:**
-  - **DataOps:** Tích hợp **Baidu Unlimited-OCR / Unlimited-OCR-2** bóc tách văn bản PDF/ảnh scan nhiều trang (`pypdfium2` + kiểm tra magic bytes), tự động chunk Markdown theo cấu trúc `Chương → Điều → Khoản`, sửa lỗi OCR và kiểm định TFDV (`837/837` chunks, `313/313` tham chiếu chéo hợp lệ).
-  - **MLOps:** Cổng thăng cấp đa chỉ số theo *Stanford ARES* & *Google ML Test Score* kèm **Bootstrap 95% CI**, dấu băm SHA-256 provenance và quy trình đổi collection Qdrant xanh/lam không ghi đè.
-  - **AIOps / SRE:** Xuất trực tiếp **Prometheus `/metrics`** và **`/ops/diagnostics`** tính tốc độ đốt Error Budget đa cửa sổ (`1h`/`5m`, ngưỡng `14.4x PAGE` / `3.0x TICKET`) theo *Google SRE Workbook Ch. 6*, kèm cây khoanh vùng nguyên nhân gốc kiểu *Microsoft RCACopilot*.
+- **Kiến trúc Hexagonal (Ports & Adapters) nghiêm ngặt:** Tầng `domain/` thuần 100% thư viện chuẩn Python (`0` phụ thuộc ngoài), giao tiếp qua `ports/` (`Protocol`), điều phối tại `application/`, cô lập hạ tầng ở `adapters/` (`<= 320` dòng/file) và lắp ráp duy nhất tại `bootstrap.py`, được kiểm chứng tự động bằng AST test trong CI.
+- **Thác nước Suy luận 4 Tầng Tối ưu Độ trễ (4-Tier Inference Cascade):** Kết hợp **L1 Exact Redis Cache**, **L2 Guarded Semantic Cache (phân vùng thực thể pháp lý)**, **Bộ định tuyến Split Conformal + Hybrid Jev Escalation**, **Tổng hợp 1-bước cho câu hỏi `Medium` (`1` lần gọi LLM)** và **Agent Tách mệnh đề xác định + Chấm điểm `0-LLM` (`1` lần gọi LLM)** — cắt giảm tới **`88.89%` số lượt gọi LLM** (`9 → 1` call) cho câu hỏi đa vi phạm phức tạp, đồng thời triệt tiêu hoàn toàn việc nhúng vector kép nhờ `MemoizedDenseEmbeddingAdapter`.
+- **Thuật toán Truy xuất Pháp lý Thế hệ mới:** Kết hợp **Distribution-Based Score Fusion (`DBSF`, chuẩn hóa $\mu \pm 3\sigma$)** và lượng tử hóa **`INT8` / Binary trong RAM** của Qdrant với **Structural Metadata Booster** và thuật toán **Personalized PageRank (`HippoRAG 2`)** chạy `<0.4 ms` trên ma trận thưa `837` điều khoản.
+- **Vòng đời Khép kín DataOps – MLOps – AIOps:**
+  - **DataOps:** Số hóa PDF/ảnh scan qua **Baidu Unlimited-OCR-2 / vLLM**, tách phân cấp `Chương → Điều → Khoản`, khử lỗi OCR tiếng Việt và kiểm định TFDV (`837/837` chunks, `313/313` tham chiếu chéo hợp lệ).
+  - **MLOps:** Tính khoảng tin cậy **Bootstrap 95% CI trên phân phối điểm thật từng ca test**, kiểm định ý nghĩa thống kê **Paired Bootstrap ($p$-value)** khi so sánh ma trận `(Embedding × LLM)`, cô lập collection theo mã băm phiên bản và hoán đổi **Qdrant Alias (`switch-alias`)** với `0 ms` downtime.
+  - **AIOps / SRE:** Xuất trực tiếp **Prometheus `/metrics`** và **`/ops/diagnostics`** theo *Google SRE Multi-Burn-Rate SLO* (`1h`/`5m`) cùng cây chẩn đoán sự cố tự động kiểu *Microsoft RCACopilot*.
 
 ### Phạm vi Cơ sở Dữ liệu Pháp lý (`837` Điều/Khoản đã Kiểm định)
 | File Dữ liệu | Văn bản Nguồn | Phân loại (`loai_van_ban`) | Số Chunks | Nội dung Trọng tâm |
 |---|---|---|---:|---|
-| `data/all_chunks_final.jsonl` | Luật Đường bộ `35/2024/QH15` & Luật TTATGTĐB `36/2024/QH15` | `luat` | `507` | Quy tắc giao thông, nhường đường, độ tuổi/hạng GPLX, niên hạn sử dụng xe |
-| `data/nd168_chunks_v5.jsonl` | Nghị định `168/2024/NĐ-CP` (hiệu lực 01/01/2025) | `nghi_dinh` | `330` | Mức phạt tiền (`46.36%` số khoản), trừ điểm/tước GPLX (`dieu_6_khoan_16`, `dieu_7_khoan_13`), `313` tham chiếu chéo |
+| `data/all_chunks_final.jsonl` | Luật Đường bộ `35/2024/QH15` & Luật TTATGTĐB `36/2024/QH15` | `luat` | `507` | Quy tắc giao thông, nhường đường, độ tuổi/hạng GPLX, niên hạn phương tiện |
+| `data/nd168_chunks_v5.jsonl` | Nghị định `168/2024/NĐ-CP` (hiệu lực 01/01/2025) | `nghi_dinh` | `330` | Khung phạt tiền (`46.36%` số khoản), trừ điểm GPLX (`dieu_6_khoan_16`, `dieu_7_khoan_13`), `313` tham chiếu chéo |
 
 ---
 
-## 2. Kiến trúc Hệ thống (HLD & Hexagonal LLD)
+## 2. Kiến trúc Hệ thống Chuẩn Biên tập (`diagram-design`)
 
-### Sơ đồ Thành phần Mức cao (HLD)
+Toàn bộ hệ thống sơ đồ kiến trúc tại `docs/diagrams/` được thiết kế và kiểm định tự động bằng hệ thống thiết kế **[`cathrynlavery/diagram-design`](https://github.com/cathrynlavery/diagram-design)** (vượt qua cả `self_check.py` lẫn `verify_geometry.py` với `0` lỗi chồng lấp nhãn/đường nối, xuất trực tiếp ra SVG độc lập chuẩn XML qua `export_svg.py`):
+- **Ngôn ngữ Thị giác Tối giản & Có Trọng tâm:** Nền giấy trắng khói (`#f5f5f5`), chữ mực đen (`#2d3142`), đường dẫn trực giao (`#4f5d75`), và chỉ dùng duy nhất màu điểm nhấn cam đất (`#bf4520`) cho `1–2` nút điều phối trọng yếu nhất mỗi sơ đồ.
+- **Zero-JS Overhead:** Tệp gốc HTML (`docs/diagrams/*.html`) đi kèm tệp vector độc lập (`docs/diagrams/*.svg`) hiển thị sắc nét trên mọi trình duyệt và GitHub mà không tốn tài nguyên thực thi.
 
-```mermaid
-flowchart LR
-    Client["Next.js BFF / Web Client"] --> MW["Middleware Bảo mật & Telemetry<br/>(Request-ID, Giới hạn Body, Security Headers, RED)"]
-    MW --> HTTP["Driving HTTP Adapters<br/>(/query, /chat/*, /metrics, /ops/diagnostics)"]
-    HTTP --> UC["Application Use Cases<br/>(AnswerQuery, RetrieveChunks, RunLegalAgent, ManageChat, IngestLegalDocument)"]
-    UC --> DOM["Domain Thuần Stdlib (0 Thư viện Ngoài)<br/>(QueryClassifier, LegalQueryAnalyzer, StructuralBooster, LegalReferenceGraph,<br/>LegalMarkdownChunker, DataQualityAuditor, MlOpsGate, IncidentDiagnostician)"]
-    UC --> PORTS["Hợp đồng Ports (Protocols)"]
-    PORTS --> QDRANT["Qdrant Hybrid Search & Safe Indexer<br/>(Dense Cosine + BM25 IDF qua RRF)"]
-    PORTS --> LLM["LiteLLM & Parallel-Batched LangGraph<br/>(Gemini / OpenAI)"]
-    PORTS --> RERANK["Gated Cross-Encoder Reranker<br/>(BAAI/bge-reranker-v2-m3)"]
-    PORTS --> OCR["Baidu Unlimited-OCR Adapter<br/>(Qianfan Cloud / vLLM + pypdfium2)"]
-    PORTS --> DB["Dual DB Adapter<br/>(Cloud SQL PostgreSQL / Local SQLite)"]
-    PORTS --> CACHE["Cache Fail-Open theo Phiên bản<br/>(Redis Memorystore / In-Memory TTL)"]
-```
+### 2.1. Sơ đồ Thành phần Hexagonal & Luồng Đơn Nhúng (Single-Embed Topology)
 
-### Luồng Xử lý Request (`POST /query`)
+<p align="center">
+  <img src="docs/diagrams/hexagonal-architecture.svg" alt="Kiến trúc Hexagonal RAG Pháp lý" width="100%"/>
+</p>
 
-```mermaid
-sequenceDiagram
-    participant C as Người dùng
-    participant MW as Security & Telemetry MW
-    participant UC as AnswerQueryUseCase
-    participant CACHE as AnswerCachePort
-    participant RET as RetrieveChunksUseCase
-    participant AG as LangGraphAgentAdapter
-    participant TEL as TelemetryAggregator
-
-    C->>MW: POST /query {query}
-    MW->>UC: execute(query)
-    UC->>CACHE: get(canonical_key)
-    alt Trúng Cache (Hit)
-        CACHE-->>UC: Câu trả lời đã lưu
-    else Trượt Cache (Miss)
-        UC->>UC: QueryClassifier (từ khóa -> cosine embedding)
-        alt simple_legal
-            UC->>RET: Phân tích câu hỏi -> Hybrid RRF -> StructuralBoost -> GatedRerank -> ReferenceGraph
-            RET-->>UC: Danh sách điều khoản có căn cứ
-        else complex_legal
-            UC->>AG: Phân rã -> Truy xuất song song -> Chấm/Viết lại gộp lô JSON -> Tổng hợp
-            AG-->>UC: Câu trả lời tổng hợp + Trích dẫn
-            Note over UC,AG: Khi LLM lỗi/timeout -> tự động fallback về trích dẫn trực tiếp từ RetrieveChunksUseCase
-        end
-        UC->>CACHE: put(canonical_key, answer)
-    end
-    UC->>TEL: record_rag_outcome(class, cache_hit, citations, stage_timings)
-    MW->>TEL: record_http_request(status, duration_ms)
-    MW-->>C: 200 JSON {answer, citations, latency_ms, stage_timings_ms} + X-Request-Id
-```
-
-### Quy tắc Chiều Phụ thuộc Bắt buộc (Kiểm tra tự động bằng AST tại `tests/unit/test_architecture_invariants.py`)
+### 2.2. Quy tắc Cô lập Tầng (Cưỡng chế tự động bằng AST tại `tests/unit/test_architecture_invariants.py`)
 
 | Tầng | Import Nội bộ Hợp lệ | Thư viện Bên thứ 3 | Trách nhiệm Duy nhất |
 |---|---|---|---|
-| `domain/` | Chỉ `domain` | **Không (100% Python 3.11 stdlib)** | Thực thể nghiệp vụ, thuật toán chấm điểm, đồ thị tham chiếu, chunker, quy tắc SRE/RCA |
-| `ports/` | `domain`, `ports` | **Không (chỉ stdlib)** | Định nghĩa hợp đồng trừu tượng `Protocol` ở ranh giới vào/ra |
-| `application/` | `domain`, `ports`, `application` | **Không (chỉ stdlib)** | Điều phối Use Case, đo độ trễ từng chặng, kiểm tra quyền sở hữu |
-| `adapters/` | `domain`, `ports`, `adapters` | SDK hạ tầng (`fastapi`, `psycopg`, `qdrant-client`, `litellm`, `fastembed`, `pypdfium2`...) | Triển khai kỹ thuật cụ thể (tuyệt đối không import `application` hay `config`) |
-| `bootstrap.py` & `rag_wiring.py` | Toàn bộ tầng | Nhà máy lắp ráp | Composition Root duy nhất hỗ trợ cả chế độ `unified` lẫn `distributed` |
-| `cli.py` | `bootstrap`, `operations`, `ablation_runner`, `config` | `uvicorn` | Điểm vào CLI mỏng, chỉ parse tham số |
+| `domain/` | Chỉ `domain` | **Không (100% Python 3.11 stdlib)** | Thực thể, Conformal Calibrator, Guarded Semantic Cache, PPR Graph, Booster, Paired Bootstrap MLOps |
+| `ports/` | `domain`, `ports` | **Không (chỉ stdlib)** | Hợp đồng trừu tượng `Protocol` ở ranh giới vào/ra |
+| `application/` | `domain`, `ports`, `application` | **Không (chỉ stdlib)** | Điều phối thác nước 4 tầng, đo độ trễ từng chặng, SSE streaming, chống IDOR |
+| `adapters/` | `domain`, `ports`, `adapters` | `fastapi`, `psycopg`, `qdrant-client`, `litellm`, `fastembed`, `pypdfium2`, `redis` | Triển khai kỹ thuật đơn nhiệm (`<= 320` dòng/file) |
+| `bootstrap.py` & `rag_wiring.py` | Toàn bộ tầng | Nhà máy lắp ráp | Composition Root duy nhất hỗ trợ chế độ `unified` (1-hop) và `distributed` (4 services) |
 
 ---
 
-## 3. Cấu trúc Thư mục & Tách biệt Tài nguyên
+## 3. Kỹ thuật Tối ưu Độ trễ Inference & Cắt giảm Số lượt gọi LLM
 
-```text
-traffic-law-qa/
-├── pyproject.toml                  # Quản lý duy nhất bằng uv: dependency, ruff, mypy strict, pytest-cov
-├── uv.lock                         # Khóa chính xác 147 gói thư viện tái lập 100%
-├── .python-version                 # Ghim Python 3.11
-├── Dockerfile                      # Multi-stage non-root (UID 10001) cài trực tiếp từ uv.lock
-├── .env.example                    # Mẫu biến môi trường (0 chứa khóa thật)
-├── README.md & README.vi.md        # Tài liệu hệ thống song ngữ Anh – Việt
-├── configs/                        # THUẦN TÀI NGUYÊN CẤU HÌNH & SQL DDL (0 file .py)
-│   ├── app.toml                    # Server, chế độ triển khai, CORS, rate limit, cache, DB, đường dẫn
-│   ├── inference.toml              # LiteLLM generation, giới hạn vòng lặp agent, reranking
-│   ├── embedding.toml              # Provider (local_torch | fastembed | litellm | http), batch size
-│   ├── retriever.toml              # Hybrid RRF, trọng số structural boost, graph expansion, rerank gate
-│   ├── classifier.toml             # Ngưỡng phân loại ý định, câu mẫu prototype, từ khóa
-│   ├── legal_lexicon.toml          # Từ điển khẩu ngữ->pháp điển, ánh xạ phương tiện->Điều luật, sửa lỗi OCR
-│   ├── ocr.toml                    # Cấu hình Baidu Unlimited-OCR / Unlimited-OCR-2 (Qianfan / vLLM)
-│   ├── ops.toml                    # Ngưỡng DataOps, cổng thăng cấp MLOps, chính sách SLO đa cửa sổ
-│   ├── eval_gate.json              # Cổng kiểm định chống tụt điểm baseline
-│   └── sql/                        # sqlite_chat_schema.sql & postgres_chat_schema.sql
-├── prompts/                        # THUẦN TÀI NGUYÊN PROMPT & CÂU TRẢ LỜI MẪU
-│   ├── agent/                      # decomposer.txt, grader.txt, rewriter.txt, synthesizer.txt, batch_grader.txt, batch_rewriter.txt
-│   ├── ocr_legal_markdown.txt      # Prompt trích xuất Markdown pháp lý có cấu trúc cho Baidu Unlimited-OCR
-│   └── responses.toml              # Câu từ chối ngoài phạm vi & miễn trừ thiếu căn cứ pháp lý
-├── data/                           # THUẦN DỮ LIỆU VĂN BẢN & BENCHMARK
-│   ├── all_chunks_final.jsonl      # 507 điều/khoản Luật 35/2024/QH15 & 36/2024/QH15
-│   ├── nd168_chunks_v5.jsonl       # 330 điều/khoản Nghị định 168/2024/NĐ-CP
-│   └── eval_test_cases.json        # 24 ca Golden Benchmark chuẩn xác kèm expected_chunk_ids
-├── infra/                          # HẠ TẦNG CLOUD PRODUCTION (IaC)
-│   ├── cloudbuild.yaml             # Build Docker sau khi pass ruff, mypy, dataops-audit, pytest
-│   └── terraform/                  # main.tf (Cloud Run v2, Secret Manager, least-privilege SA) & terraform.tfvars.example
-├── docs/decisions/                 # Hồ sơ Quyết định Kiến trúc (ADR-0001 đến ADR-0004)
-├── src/traffic_law_qa/             # Gói mã nguồn backend Hexagonal
-├── frontend/ & web/                # Giao diện Next.js proxy an toàn & Web client tĩnh
-└── tests/                          # Bộ test Unit, AST Architecture, Bảo mật/IDOR, Integration (50 tests)
-```
+<p align="center">
+  <img src="docs/diagrams/adaptive-inference-cascade.svg" alt="Thác nước Suy luận 4 Tầng Tối ưu Độ trễ" width="100%"/>
+</p>
+
+Hệ thống giải quyết triệt để bài toán giảm độ trễ và tối thiểu hóa số lần gọi LLM thông qua **6 kỹ thuật cốt lõi**:
+
+1. **Phân tích Truy vấn 1 Lượt & Tái sử dụng Vector Nhúng (`0` Nhúng Kép):**
+   - `AnswerQueryUseCase` gọi `LegalQueryAnalyzer.analyze(query)` đúng **1 lần duy nhất** ở đầu luồng (chuẩn hóa NFC, mở rộng khẩu ngữ sang pháp điển, trích xuất `Điều/Khoản/Số hiệu`, và dùng Regex ranh giới từ `(?<!\w)...(?!\w)` sửa triệt để lỗi chuỗi con `"ô tô"` nằm trong `"mô tô"`).
+   - `MemoizedDenseEmbeddingAdapter` lưu đệm LRU trong RAM giúp **Semantic Cache**, **Conformal Classifier**, **Source Router** và **Qdrant Hybrid Search** dùng chung đúng 1 vector truy vấn (`1` lượt encode thay vì `2–3` lượt).
+2. **Cache Câu trả lời 2 Tầng (`L1` Exact Redis + `L2` Guarded Semantic Cache):**
+   - Semantic Cache thông thường dễ rò rỉ nghiêm trọng trong luật: câu *"xe máy vượt đèn đỏ"* và *"ô tô vượt đèn đỏ"* có cosine `>0.94` nhưng mức phạt chênh nhau gấp 3 lần!
+   - `GuardedSemanticCache` (`domain/semantic_cache.py`) cô lập phân vùng khóa `(cache_version, model_name, vehicle_type, explicit_so_hieu, explicit_dieu, explicit_khoan, asks_fine, asks_point_deduction)` trước khi so khớp cosine $\ge 0.93$, trả lời tức thì các câu diễn đạt lại trong **`<1 ms` với `0` lượt gọi LLM** và an toàn tuyệt đối giữa các loại xe.
+3. **Định tuyến Split Conformal & Leo thang `Jev` Thông minh (*FrugalGPT*, *RouteLLM*, *Conformal Prediction*):**
+   - `QueryClassifier` kết hợp từ khóa ranh giới từ có cảnh giới ngữ cảnh giao thông (ngăn chặn nhầm các câu hợp lệ chứa từ *"xăng"*, *"thuốc"*, *"vừa"*) với **`SplitConformalCalibrator`** (`domain/conformal_calibrator.py`) tính ngưỡng phân vị bất tương thích $\hat{q}_{1-\alpha}$ trên xác suất softmax của tâm cụm:
+     $$C(x) = \{y \in \mathcal{Y} : 1 - \hat{p}(y \mid x) \le \hat{q}_{1-\alpha}\}$$
+   - **Vai trò tối ưu của `Jev` (`JevClassifierAdapter`):** Hỗ trợ linh hoạt 2 chế độ triển khai:
+     - **Hybrid Escalation (`JEV_ESCALATION_ONLY=true`):** Bộ định tuyến local xử lý ngay trong `<1 ms` khi tập dự đoán Conformal chắc chắn (`|C(x)| == 1`), và chỉ gọi API `Jev` System One khi rơi vào vùng biên mơ hồ (`|C(x)| > 1`), loại bỏ độ trễ mạng quốc tế cho đa số truy vấn.
+     - **Offline Distillation Teacher:** Dùng `Jev` gán nhãn tự động kho câu hỏi thực tế offline (`easy / medium / hard / out_of_scope`) để hiệu chỉnh ngưỡng local với `$0` chi phí runtime.
+4. **Tầng 2 — Tổng hợp 1-Bước cho câu hỏi `MEDIUM` (`5` lượt LLM $\rightarrow$ `1` lượt LLM):**
+   - Các câu hỏi so sánh hoặc điều kiện (`difficulty = medium`, ví dụ: *"So sánh mức phạt nồng độ cồn giữa xe máy và ô tô"*) đi thẳng vào nhánh truy xuất song song đa phương tiện (`ThreadPoolExecutor`) rồi gọi **đúng 1 lượt LLM Synthesis**, bỏ qua toàn bộ vòng lặp phân rã/chấm điểm/viết lại tốn kém.
+5. **Tầng 3 — Tách Mệnh đề Đa lỗi Xác định & Chấm điểm `0-LLM` (`9` lượt $\rightarrow$ `1` lượt LLM):**
+   - `AgentWorkflowRules.split_compound_query` tự động tách các mệnh đề vi phạm tiếng Việt (*"vừa ... vừa ..."*, *"đồng thời"*, *"kèm theo"*) trong `<0.2 ms` đồng thời bảo toàn chủ ngữ phương tiện cho từng vế (`0` lượt gọi LLM Decompose).
+   - Bám sát thiết kế gốc của *CRAG*, `LangGraphAgentAdapter` lọc trực tiếp các điều khoản theo ngưỡng điểm độ liên quan đã hiệu chuẩn (`score_grader_threshold = 0.35` / Cross-Encoder) trong `<0.05 ms` thay vì gửi hàng nghìn token văn bản lên LLM chỉ để lấy mảng boolean (`0` lượt gọi LLM Grader).
+6. **SSE Token Streaming & Tương thích Hạ tầng SGLang / vLLM:**
+   - Endpoint `POST /query/stream` (`text/event-stream`) và `LiteLLMGenerationAdapter.generate_stream` truyền token theo thời gian thực (`event: metadata` $\rightarrow$ `event: delta` $\rightarrow$ `event: done`), giảm mạnh TTFT cảm nhận của người dùng và tương thích sẵn với **SGLang (`RadixAttention` + `EAGLE-3`)** hoặc **vLLM (`PagedAttention`)** khi tự host.
 
 ---
 
-## 4. Kỹ thuật Tối ưu Độ chính xác RAG & Độ trễ Đuôi
+## 4. Thuật toán Truy xuất Thế hệ mới (`DBSF` + `HippoRAG-2 PPR`)
 
-Từ việc phân tích thực tế 837 chunks văn bản luật, hệ thống giải quyết triệt để 4 điểm nghẽn cốt lõi dựa trên các nghiên cứu đầu ngành (chi tiết tại [ADR-0003](docs/decisions/0003-accuracy-and-latency-optimizations.md)):
+<p align="center">
+  <img src="docs/diagrams/mlops-retrieval-flywheel.svg" alt="Vòng đời MLOps Zero-Downtime và Truy xuất DBSF PageRank" width="100%"/>
+</p>
 
-1. **Lệch Từ vựng Khẩu ngữ vs. Pháp điển (*Anthropic Contextual Retrieval*, 2024):**
-   - `LegalQueryAnalyzer` tự động mở rộng khẩu ngữ (*"vượt đèn đỏ"*, *"kẹp 3"*, *"bằng lái"*, *"không gương"*) sang thuật ngữ văn bản luật (*"không chấp hành hiệu lệnh của đèn tín hiệu giao thông"*, *"chở theo từ 03 người trở lên"*, *"giấy phép lái xe"*) đọc từ `configs/legal_lexicon.toml`.
-   - Câu hỏi có ý định hỏi mức phạt/trừ điểm được định tuyến thẳng vào `LegalSource.NGHI_DINH`, triệt tiêu việc phải truy vấn Qdrant hai lần và cắt giảm **`45.6%`** độ trễ `Retrieval p95`.
-2. **Nhiễu chéo Phương tiện & Bẫy Chuỗi con BM25:**
-   - Điều `6/13` (ô tô), Điều `7/14` (xe máy) và Điều `8/16/19` (*"xe máy chuyên dùng"* — chứa đúng chuỗi con *"xe máy"*) có tới ~90% câu chữ mô tả lỗi giống nhau.
-   - `StructuralBooster` chuẩn hóa theo tỷ lệ (`score / max_score`) kết hợp thưởng/phạt cấu trúc theo đúng nhóm phương tiện, khớp cứng `Điều`/`Khoản`/`Số hiệu`, ưu tiên khoản có trường mức phạt tiền và khớp chuyên biệt Điều `18` cho lỗi không có GPLX.
-3. **Đứt gãy giữa "Khoản Phạt tiền" và "Khoản Trừ điểm GPLX" (*LegalGraphRAG*):**
-   - Trong Nghị định `168/2024/NĐ-CP`, mức phạt tiền nằm ở Khoản `1–11` còn mức trừ điểm GPLX nằm ở cuối Điều (`dieu_6_khoan_16`, `dieu_7_khoan_13`).
-   - `LegalReferenceGraph` kết hợp `InMemoryCorpusLookupAdapter` ($O(1)$ RAM) tự động nối hai chiều khoản phạt tiền với khoản trừ điểm tương ứng và ghép lại các mảnh cắt dài `_p1/_p2` mà không cần dựng thêm Graph DB nặng nề.
-4. **Cắt giảm Độ trễ Đuôi & Chi phí Token (*CRAG*, *Adaptive-RAG*, *Speculative/Parallel RAG*):**
-   - **Gated Reranking (`GatedRerankerAdapter`):** Tự động bỏ qua Cross-Encoder nặng khi ứng viên top-1 vượt trội rõ rệt (`margin >= 0.25`).
-   - **Agent Song song & Gộp lô (`LangGraphAgentAdapter`):** Truy xuất đồng thời các câu hỏi con qua `ThreadPoolExecutor` và gom toàn bộ bước chấm điểm/viết lại thành **1 lượt prompt JSON duy nhất** (`batch_grader.txt`, `batch_rewriter.txt`).
-   - **Chuẩn hóa Khóa Cache:** Chuẩn hóa Unicode NFC + chữ thường + bỏ dấu câu giúp tăng tỷ lệ trúng cache an toàn mà không gây sai lệch ngữ nghĩa.
+1. **Distribution-Based Score Fusion (`Fusion.DBSF` — *Bruch et al.*, ACM TOIS):**
+   - Thay thế `RRF` (vốn chỉ xét thứ hạng và bỏ phí độ lớn điểm số) trong `QdrantSearchAdapter`. `DBSF` chuẩn hóa điểm Dense Cosine và Sparse BM25/IDF theo phân phối ứng viên ($\mu \pm 3\sigma$), bảo toàn ưu thế tuyệt đối khi câu hỏi khớp chính xác số hiệu điều khoản với **`0 ms` độ trễ tăng thêm**.
+2. **Structural Metadata Booster chuẩn hóa tỷ lệ (`StructuralBooster`):**
+   - Phân tách chính xác Điều `7, 14` (`xe_may`), Điều `6, 13, 20, 21` (`oto`) và Điều `8, 16, 19` (`xe_may_chuyen_dung`), ghim trích dẫn `Điều`/`Khoản`/`Số hiệu` tường minh và khớp Điều `18` cho lỗi giấy phép lái xe.
+3. **Personalized PageRank Thưa trên Đồ thị Pháp điển (*HippoRAG 2*, ICML 2025):**
+   - `PersonalizedPageRank` (`domain/personalized_pagerank.py`) mô hình hóa `LegalReferenceGraph` (`837` điều khoản, `313` cạnh dẫn chiếu chéo, các khoản trừ điểm GPLX `dieu_6_khoan_16` / `dieu_7_khoan_13` và các đoạn cắt `_p1/_p2`) thành ma trận chuyển trạng thái thưa và chạy 6 vòng lặp lũy thừa trong **`<0.4 ms`**:
+     $$\pi^{(t+1)} = (1 - \gamma)\, s_0 + \gamma\, P^\top \pi^{(t)}, \quad \gamma = 0.22$$
+   - Tự động lan truyền xác suất liên quan qua chuỗi dẫn chiếu đa bước (`Quy tắc ở Luật 36/2024` $\leftrightarrow$ `Khoản phạt tiền ở Nghị định 168` $\leftrightarrow$ `Khoản trừ điểm GPLX`) mà không cần triển khai Graph DB rời bên ngoài.
+4. **Cổng Thoát sớm Reranker & Lượng tử hóa Vector trong RAM:**
+   - `GatedRerankerAdapter` tự động bỏ qua Cross-Encoder `BAAI/bge-reranker-v2-m3` khi cách biệt điểm top-1 vượt `fast_exit_margin = 0.25`.
+   - `QdrantIndexWriterAdapter` hỗ trợ **`INT8` Scalar Quantization (`always_ram=True`)** và **`1-bit` Binary Quantization** kèm `oversampling = 2.0, rescore = True`, nén bộ nhớ `4x–32x` và tăng tốc quét vector bằng tập lệnh SIMD.
 
 ---
 
 ## 5. Thực nghiệm Benchmark & Bảng Ablation Tái lập được
 
-> Mọi con số dưới đây đều là **kết quả đo đạc thực tế** chạy trực tiếp trên kho mã nguồn này, kèm câu lệnh tái lập đầy đủ.
+> Toàn bộ số liệu dưới đây được đo trực tiếp từ kho mã nguồn này (`uv run traffic-law-qa ablation` & `uv run traffic-law-qa matrix-benchmark`).
 
-### 5.1. Bảng Ablation 4 Tầng trên Toàn bộ `837` Chunks Pháp luật Thật
-
-- **Lệnh tái lập:** `uv run traffic-law-qa ablation`
-- **Điều kiện đo:** Toàn bộ `837` chunks index trong Qdrant (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` ONNX + `Qdrant/bm25` Hybrid RRF), đánh giá trên `22` ca pháp lý chuẩn (`top_k = 5`, Nghị định `168/2024/NĐ-CP` + Luật `35, 36/2024/QH15`).
+### 5.1. Bảng Ablation Truy xuất trên `837` Chunks Pháp luật Thật (`22` Ca Kiểm thử Chuẩn)
 
 | Cấp độ Pipeline RAG | Hit@1 | Recall@5 | MRR@5 | nDCG@5 | Grounding Score | Retrieval p95 (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| **0. Baseline Hybrid RRF** *(Dense + BM25 thuần)* | `4.55%` | `47.73%` | `0.2076` | `0.2731` | `73.86%` | `189.00` |
-| **1. + Mở rộng Truy vấn & Định tuyến Phạt** | `4.55%` | `68.18%` | `0.3447` | `0.4237` | `88.64%` | `102.93` |
-| **2. + Structural Booster (Phương tiện & Điều/Khoản)** | **`54.55%`** | **`88.64%`** | **`0.6985`** | **`0.7301`** | **`95.45%`** | `108.77` |
-| **3. + Đồ thị Tham chiếu Hai chiều (`dieu_7_k13` / `dieu_6_k16`)** | **`54.55%`** | **`88.64%`** | **`0.6985`** | **`0.7301`** | **`95.45%`** | **`102.82`** |
-| **Mức Cải thiện Ròng (Tầng 3 so với Baseline)** | **`+50.00 đ% (12x)`** | **`+40.91 đ%`** | **`+0.4909 (3.36x)`** | **`+0.4570 (2.67x)`** | **`+21.59 đ%`** | **`-45.60%`** |
+| **0. Baseline Hybrid RRF** *(Dense + BM25 thuần)* | `4.55%` | `47.73%` | `0.2152` | `0.2791` | `73.86%` | `136.82` |
+| **1. + Mở rộng Khẩu ngữ, Định tuyến Phạt & DBSF** | `27.27%` | `72.73%` | `0.4576` | `0.5200` | `89.77%` | `116.86` |
+| **2. + Structural Booster (Phương tiện & Điều/Khoản)** | **`59.09%`** | `86.36%` | **`0.7311`** | `0.7511` | **`97.73%`** | `92.13` |
+| **3. + HippoRAG-2 Personalized PageRank (`DBSF + PPR`)** | **`59.09%`** | **`88.64%`** | **`0.7311`** | **`0.7619`** | **`97.73%`** | **`67.53`** |
+| **Mức Cải thiện Ròng so với Baseline** | **`+54.54 đ% (13x)`** | **`+40.91 đ%`** | **`+0.5159 (3.40x)`** | **`+0.4828 (2.73x)`** | **`+23.87 đ% (p = 0.000)`** | **`-50.64%`** |
 
-### 5.2. Bảng Ablation Độ trễ & Số lượt Gọi LLM của Agent Đa bước
+- **Kết quả Cổng Thăng cấp MLOps (`uv run traffic-law-qa mlops-gate`):** `decision: PROMOTE` · `ml_test_score_passed: 4/4` · **95% Bootstrap CI `[94.32%, 100.00%]`** trên điểm thật từng ca · Kiểm định Paired Bootstrap so với Baseline đạt `mean_delta = +0.2386` (`95% CI [+0.1591, +0.3182]`, `p = 0.0`).
 
-- **Điều kiện đo:** `3` câu hỏi con kèm `1` vòng viết lại CRAG (`2` câu con không đạt ở lượt 1 được viết lại và truy xuất lại), chạy trên truy xuất Qdrant thật kết hợp RTT giả lập `250 ms`/lượt gọi LLM.
+### 5.2. Bảng So sánh 3 Thế hệ Kiến trúc Agent trên Câu hỏi Đa Vi phạm
 
-| Kiến trúc Agent | Số lượt gọi LLM / Query | Tổng Độ trễ (ms) | Mức Tiết kiệm |
+Đo thực tế với `3` hành vi vi phạm đồng thời (`250 ms` RTT giả lập mỗi lần gọi Cloud LLM + truy xuất Qdrant thật):
+
+| Thế hệ Agent | Số lượt gọi LLM / Query | Tổng Độ trễ | Mức Tiết kiệm so với Thế hệ 1 |
 |---|---:|---:|---|
-| **Vòng lặp LangGraph Tuần tự Cũ** | `9` | `2,582.33` | Baseline |
-| **Truy xuất Song song + Gộp lô JSON 1 lượt** | **`5`** | **`1,574.06`** | **`-44.44%` lượt gọi LLM · `-39.04%` độ trễ** |
-
-### 5.3. Benchmark Độ trễ HTTP Thực tế trên Uvicorn
-
-- **Điều kiện đo:** `30` requests, `concurrency = 5`, tắt cache, chạy trực tiếp qua TCP/HTTP trên Uvicorn với cổng AI/vector xác định in-memory trên dữ liệu thật (đo overhead của toàn bộ tầng HTTP + Middleware + Hexagonal, *không* đại diện cho độ trễ mạng Cloud LLM):
-  - **Tỷ lệ thành công:** `30/30` (`0` lỗi) trong `0.307 s`
-  - **Độ trễ HTTP:** `p50 = 29.73 ms`, `p95 = 140.33 ms`, `p99 = 145.09 ms`
+| **Thế hệ 1: Vòng lặp LangGraph Tuần tự Cũ** | `9` | `2,645.81 ms` | Baseline |
+| **Thế hệ 2: Truy xuất Song song + Gộp lô JSON Grader/Rewriter** | `5` | `1,565.43 ms` | `-44.44%` lượt gọi LLM · `-40.83%` độ trễ |
+| **Thế hệ 3: Tách mệnh đề xác định + Chấm điểm `0-LLM` Score Grader** | **`1`** | **`443.18 ms`** | **`-88.89%` lượt gọi LLM · `-83.25%` độ trễ** |
 
 ---
 
-## 6. Vận hành DataOps, MLOps & AIOps / SRE
+## 6. DataOps Tự động, Versioning MLOps Zero-Downtime & Giám sát Drift AIOps
 
-Thiết kế dựa trên **Google ML Test Score** (*Breck et al.*), **Google TFDV**, **Stanford ARES** (*NAACL 2024*), **Google SRE Workbook Ch. 6** và **Microsoft RCACopilot** (*EuroSys*) — xem chi tiết tại [ADR-0004](docs/decisions/0004-dataops-mlops-aiops-observability.md).
-
-### 6.1. DataOps (OCR đầu vào, Làm sạch & Kiểm định Corpus)
-- **Đường ống Baidu Unlimited-OCR / Unlimited-OCR-2 (`traffic-law-qa ocr-ingest`):**
-  - `DocumentPageLoaderAdapter` xác thực **magic bytes nhị phân thật** (`%PDF-`, PNG, JPEG, WEBP) và giới hạn dung lượng trước khi cắt trang PDF bằng `pypdfium2`.
-  - `BaiduUnlimitedOcrAdapter` gọi chuẩn OpenAI-compatible tới Baidu Qianfan Cloud (`unlimited-ocr-2`) hoặc server `vLLM/SGLang` tự host (`baidu/Unlimited-OCR`).
-  - `LegalMarkdownChunker` tự động tách phân cấp `Chương`, `Mục`, `Điều`, `Khoản`, bắt mức phạt (`muc_phat_tu`/`muc_phat_den`) và tham chiếu chéo (`referenced_dieu`) xuất thẳng ra `.jsonl`.
-- **Kiểm định Corpus Tự động (`traffic-law-qa dataops-audit`, khóa cứng trong CI & Cloud Build):**
-  - Tự động sửa lỗi OCR hệ thống từ `configs/legal_lexicon.toml [ocr_normalizations]` và kiểm tra số lượng, độ phủ mức phạt, độ dài văn bản và tham chiếu chéo.
-  - **Kết quả Kiểm định Hiện tại:** `passed: true` · `837` chunks (`507` Luật, `330` Nghị định) · độ phủ mức phạt `46.36%` · **`313/313` tham chiếu hợp lệ (`0` lỗi đứt gãy)** · `0` bất thường độ dài.
-
-### 6.2. MLOps (Cổng Thăng cấp Đa chỉ số)
-- **Lệnh thực thi:** `uv run traffic-law-qa mlops-gate [--report ablation.json]`
-- Kiểm định đồng thời ngưỡng trong `configs/ops.toml [mlops_gate]` (`Recall@5 >= 0.80`, `MRR@5 >= 0.60`, `nDCG@5 >= 0.65`, `Grounding >= 0.88`, `Retrieval p95 <= 500 ms`), tính **Bootstrap 95% Confidence Interval**, gắn mã băm SHA-256 của dữ liệu & cấu hình và chấm đủ **4 trụ cột Google ML Test Score** (`4/4`) trước khi cấp quyền `PROMOTE`.
-- Quy trình index xanh/lam an toàn: `QdrantIndexWriterAdapter` cấm `--recreate` và từ chối ghi đè collection đã tồn tại.
-
-### 6.3. AIOps & SRE Observability
-- **`GET /metrics`:** Xuất trực tiếp chuẩn Prometheus gồm `traffic_law_qa_http_requests_total`, `traffic_law_qa_http_errors_total`, `traffic_law_qa_rate_limited_total`, `traffic_law_qa_availability_burn_rate{window="long|short"}`, `traffic_law_qa_latency_ms{quantile="0.5|0.95|0.99"}` và `traffic_law_qa_rag_zero_citation_ratio`.
-- **`GET /ops/diagnostics`:** Tính **Google SRE Multi-Window Error Budget Burn Rate** (cửa sổ dài `1h` / cửa sổ ngắn `5m` theo tỷ lệ `1:12`; `14.4x` báo `PAGE`, `3.0x` báo `TICKET`) và chạy cây quyết định khoanh vùng lỗi gốc kiểu *RCACopilot* (`UPSTREAM_LLM_DEGRADATION`, `VECTOR_STORE_LATENCY_OR_OUTAGE`, `RETRIEVAL_CORPUS_DRIFT`, `TRAFFIC_ABUSE_SPIKE`) kèm các bước Runbook an toàn, ẩn 100% dữ liệu người dùng.
+1. **DataOps Tự động hóa Dữ liệu & Kiểm định Toàn vẹn (`ocr-ingest`, `dataops-audit`, `manifest`):**
+   - Kiểm tra chữ ký nhị phân magic bytes (`%PDF-`, PNG, JPEG, WEBP), bóc tách văn bản qua Baidu `Unlimited-OCR-2`, khử lỗi OCR tiếng Việt tự động, kiểm định khối lượng/độ phủ mức phạt/tham chiếu chéo và đóng dấu băm bất biến `SHA-256` cho cả dữ liệu lẫn cấu hình embedding.
+2. **Versioning Không gian Vector & Chuyển đổi Alias Nguyên tử (`switch-alias`):**
+   - Mỗi phiên bản model embedding sinh ra không gian vector riêng biệt và được đặt tên định danh tự động qua `QdrantIndexWriterAdapter.build_versioned_collection_name` (`traffic_law_vn__{model_slug}__{dim}d__{corpus_sha8}`).
+   - Phiên bản mới được nạp vào Shadow Collection độc lập (cấm ghi đè `--recreate`), kiểm định qua cổng MLOps rồi chuyển lưu lượng tức thì bằng lệnh `switch-alias` với **`0 ms` downtime**, đồng thời khóa `GuardedSemanticCache` tự động đính kèm tên model embedding để chống nhiễu chéo phiên bản.
+3. **So sánh Đa Phiên bản `(Embedding × LLM)` & Kiểm định Paired Bootstrap (`matrix-benchmark`, `mlops-gate`):**
+   - Chấm điểm trên mảng điểm thật của từng ca kiểm thử (`per_case_scores`), tính khoảng tin cậy **Bootstrap 95% CI**, kiểm định cặp **Paired Bootstrap** (`mean_delta`, `delta_ci_95`, `p_value`, `non_inferior`), đánh dấu đường biên tối ưu **Pareto Frontier** và kiểm tra đủ **4 trụ cột Google ML Test Score**.
+4. **Giám sát SRE Đa cửa sổ & Khoanh vùng Sự cố Tự động (`GET /metrics`, `GET /ops/diagnostics`):**
+   - Theo dõi cửa sổ kép `1h`/`5m` (`1:12`) cho độ trễ `p50/p95/p99`, tốc độ đốt Error Budget (`14.4x PAGE`, `3.0x TICKET`), tỷ lệ trượt căn cứ `zero_citation_ratio` và phân rã độ trễ `retrieve_ms` vs. `generate_ms` theo cây chẩn đoán *RCACopilot*.
 
 ---
 
-## 7. Tài liệu Cấu hình & Biến Môi trường
+## 7. Cấu trúc Thư mục & Tách biệt Tài nguyên
 
-Mọi tham số nằm trong `configs/*.toml` và có thể ghi đè qua biến môi trường (`.env.example`), được validate fail-fast lúc khởi động:
+```text
+traffic-law-qa/
+├── pyproject.toml                  # Quản lý duy nhất qua uv: dependency, ruff, mypy strict, pytest-cov
+├── uv.lock                         # Khóa cứng đồ thị phụ thuộc tái lập 100%
+├── Dockerfile                      # Multi-stage non-root (UID 10001) cài trực tiếp từ uv.lock
+├── README.md & README.vi.md        # Tài liệu kiến trúc, nghiên cứu & vận hành song ngữ
+├── docs/
+│   ├── diagrams/                   # Sơ đồ HTML + SVG biên tập chuẩn cathrynlavery/diagram-design
+│   ├── decisions/                  # Hồ sơ Quyết định Kiến trúc (ADR-0001 đến ADR-0005)
+│   └── jev-classification.md       # Hướng dẫn cấu hình & hiệu chuẩn TypeSafe Jev System One
+├── configs/                        # THUẦN TÀI NGUYÊN CẤU HÌNH & SQL DDL (0 file .py)
+│   ├── app.toml                    # Server, chế độ triển khai, rate limit, cache exact + semantic, DB
+│   ├── inference.toml              # LiteLLM, cấu hình tách mệnh đề xác định & ngưỡng chấm 0-LLM
+│   ├── embedding.toml              # Provider (local_torch | fastembed | litellm | http), revision
+│   ├── retriever.toml              # DBSF/RRF fusion, quantization, structural boost, PPR graph, rerank gate
+│   ├── classifier.toml             # Ngưỡng Conformal quantile, Jev escalation, prototypes, từ khóa
+│   ├── legal_lexicon.toml          # Từ điển khẩu ngữ->pháp điển, ánh xạ xe->Điều luật, sửa lỗi OCR
+│   ├── ocr.toml & ops.toml         # Cấu hình Baidu Unlimited-OCR, ngưỡng DataOps, MLOps gate, SRE SLO
+│   └── sql/                        # sqlite_chat_schema.sql & postgres_chat_schema.sql
+├── prompts/                        # Template prompt cho Agent, OCR & mẫu câu phản hồi pháp lý
+├── data/                           # 837 điều khoản chuẩn hóa (.jsonl) & bộ câu hỏi Golden Benchmark
+├── src/traffic_law_qa/             # Gói mã nguồn Hexagonal (95 modules kiểm tra kiểu nghiêm ngặt)
+├── frontend/ & web/                # Giao diện Next.js BFF proxy & Web client tĩnh
+└── tests/                          # Bộ test Unit, AST Architecture, Bảo mật/BOLA, Integration (65 tests)
+```
 
-| Phân hệ | File Cấu hình | Biến Môi trường Chính | Mục tiêu Production Cloud |
+---
+
+## 8. Tài liệu Cấu hình & Biến Môi trường
+
+| Phân hệ | File Cấu hình | Biến Môi trường Chính | Thiết lập Mặc định / Production |
 |---|---|---|---|
-| **Server & Triển khai** | `configs/app.toml` | `DEPLOYMENT_MODE` (`unified` \| `distributed`), `HOST`, `PORT` | 1 container Cloud Run hợp nhất hoặc 4 microservices |
-| **Sinh Văn bản LLM** | `configs/inference.toml` | `LITELLM_MODEL`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | LiteLLM (`gemini/gemini-2.0-flash-lite`, `temp=0.0`, `timeout=30s`) |
-| **Dense Embeddings** | `configs/embedding.toml` | `EMBEDDING_PROVIDER` (`fastembed` \| `litellm` \| `local_torch` \| `http`), `EMBEDDING_MODEL_NAME` | ONNX CPU (`FastEmbed`), Cloud API (`LiteLLM`) hoặc `AITeamVN/Vietnamese_Embedding` |
-| **Hybrid RAG & Boost** | `configs/retriever.toml`, `configs/legal_lexicon.toml` | `QDRANT_URL`, `QDRANT_KEY`, `QDRANT_COLLECTION`, `SPARSE_MODEL_NAME` | Qdrant Cloud (`Dense Cosine + BM25 IDF` qua `RRF`) + Reference Graph |
-| **Reranker** | `configs/inference.toml`, `configs/retriever.toml` | `RERANKING_ENABLED`, `RERANKER_MODEL_NAME` | `BAAI/bge-reranker-v2-m3` có cổng thoát sớm (`fast_exit_margin=0.25`) |
-| **OCR Tài liệu** | `configs/ocr.toml` | `BAIDU_OCR_ENDPOINT_URL`, `BAIDU_OCR_MODEL`, `BAIDU_OCR_API_KEY` | Baidu **Unlimited-OCR-2** (Qianfan Cloud) hoặc `vLLM/SGLang` tự host |
-| **Cơ sở dữ liệu Chat** | `configs/app.toml` | `DB_BACKEND` (`postgres` \| `sqlite`), `DATABASE_URL`, `CHAT_DB_PATH` | Cloud SQL / Neon / Supabase PostgreSQL (`psycopg` v3) |
-| **Cache Câu trả lời** | `configs/app.toml` | `CACHE_BACKEND` (`redis` \| `memory` \| `disabled`), `REDIS_URL`, `CACHE_VERSION` | Memorystore Redis hoặc cache RAM có TTL (fail-open) |
-| **Chính sách Ops & SLO** | `configs/ops.toml` | Cấu hình qua TOML (`[dataops]`, `[mlops_gate]`, `[slo]`) | Cổng DataOps/MLOps trong CI/CD & cảnh báo SRE Burn-Rate |
-| **Bảo mật & Xác thực** | `configs/app.toml` | `GOOGLE_CLIENT_ID`, `INTERNAL_AUTH_MODE` (`google` \| `none`), `RATE_LIMIT_ENABLED` | Google OAuth2 ID Token + Cloud Run IAM OIDC + Rate Limiter |
+| **Server & Mô hình Chạy** | `configs/app.toml` | `DEPLOYMENT_MODE` (`unified` \| `distributed`), `HOST`, `PORT` | `unified` (1 container hợp nhất, 0 hop nội bộ) |
+| **Cache Kép 2 Tầng** | `configs/app.toml` | `CACHE_BACKEND`, `REDIS_URL`, `CACHE_VERSION`, `SEMANTIC_CACHE_ENABLED` | Redis Exact + Guarded Semantic (`>= 0.93`) |
+| **Định tuyến Conformal & Jev** | `configs/classifier.toml` | `TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_MIN_CONFIDENCE`, `JEV_ESCALATION_ONLY` | Từ khóa ranh giới từ + Conformal + Jev tuỳ chọn |
+| **Dense Embeddings** | `configs/embedding.toml` | `EMBEDDING_PROVIDER` (`fastembed` \| `local_torch` \| `litellm` \| `http`), `EMBEDDING_MODEL_NAME` | `MemoizedDenseEmbeddingAdapter` (`1x` encode/query) |
+| **Truy xuất DBSF + PPR** | `configs/retriever.toml` | `QDRANT_URL`, `QDRANT_COLLECTION`, `QDRANT_FUSION_MODE` (`dbsf` \| `rrf`), `QDRANT_QUANTIZATION` (`none` \| `int8` \| `binary`) | `dbsf` fusion + Structural Booster + `6`-step PPR |
+| **Agent Phân tầng & LLM** | `configs/inference.toml` | `LITELLM_MODEL`, `GEMINI_API_KEY`, `RERANKING_ENABLED` | `deterministic_decompose=true`, `score_grader_threshold=0.35` |
 
 ---
 
-## 8. Đặc tả HTTP API
+## 9. Đặc tả HTTP & SSE Streaming API
 
 | Method & Đường dẫn | Xác thực | Mô tả Chức năng |
 |---|---|---|
-| `GET /health` | Công khai | Liveness probe (`{"status": "ok"}`) |
-| `GET /ready` | Công khai | Readiness probe (`{"status": "ready"}`) |
+| `GET /health` · `GET /ready` | Công khai | Kiểm tra trạng thái sống & sẵn sàng phục vụ |
 | `GET /metrics` | Vận hành | Xuất metric chuẩn Prometheus (`text/plain; version=0.0.4`) |
-| `GET /ops/diagnostics` | Vận hành | Chẩn đoán SRE Multi-Burn-Rate & RCACopilot dạng JSON |
-| `POST /query` | Công khai (Có Rate Limit) | Hỏi – đáp luật giao thông trả về `answer`, `query_class`, `cache_hit`, `citations`, `latency_ms`, `stage_timings_ms` |
-| `GET /chat/sessions` & `/chat/sessions/page` | Google OAuth2 Bearer | Liệt kê / phân trang keyset các phiên chat của chính người dùng (`Cache-Control: no-store`) |
-| `POST /chat/sessions` | Google OAuth2 Bearer | Tạo phiên trò chuyện mới (`201 Created`) |
-| `PATCH /chat/sessions/{id}` · `DELETE /chat/sessions/{id}` | Google OAuth2 Bearer | Đổi tên hoặc xóa phiên chat (trả `404` khi truy cập trái phép IDOR) |
-| `GET /chat/sessions/{id}/messages` & `/page` | Google OAuth2 Bearer | Lấy / phân trang lịch sử tin nhắn theo thứ tự thời gian |
-| `POST /chat/sessions/{id}/messages` | Google OAuth2 Bearer (Có Rate Limit) | Trả lời câu hỏi mới và lưu nguyên tử cặp hỏi–đáp vào DB |
-| `POST /encode` · `/retrieve` · `/run` | IAM Nội bộ | Endpoint nội bộ khi chạy ở chế độ `distributed` |
-
-**Ví dụ Phản hồi `POST /query`:**
-```json
-{
-  "query": "vượt đèn đỏ xe máy bị phạt bao nhiêu",
-  "answer": "• Điều 7 Khoản 7 — 168/2024/NĐ-CP: phạt từ 4,000,000 đến 6,000,000 VND\n  ...",
-  "query_class": "simple_legal",
-  "cache_hit": false,
-  "citations": ["Điều 7 Khoản 7 — 168/2024/NĐ-CP"],
-  "latency_ms": 102.82,
-  "stage_timings_ms": {
-    "cache_ms": 0.18,
-    "classify_ms": 0.06,
-    "retrieve_ms": 102.51,
-    "generate_ms": 0.0,
-    "total_ms": 102.82
-  }
-}
-```
+| `GET /ops/diagnostics` | Vận hành | Chẩn đoán SRE Multi-Burn-Rate & khoanh vùng lỗi gốc RCACopilot |
+| `POST /query` | Công khai (Rate Limit) | Hỏi – đáp trả về `answer`, `query_class`, `difficulty`, `cache_hit`, `citations`, `latency_ms`, `stage_timings_ms` |
+| `POST /query/stream` | Công khai (Rate Limit) | Truyền luồng SSE giảm TTFT (`event: metadata` $\rightarrow$ `event: delta` $\rightarrow$ `event: done`) |
+| `/chat/sessions/*` | Google OAuth2 Bearer | Quản lý phiên & tin nhắn chống IDOR, phân trang con trỏ ký HMAC |
+| `POST /encode` · `/retrieve` · `/run` | IAM Nội bộ | Endpoint giao tiếp nội bộ khi chạy chế độ `distributed` |
 
 ---
 
-## 9. Sổ tay Lệnh CLI Vận hành
-
-Toàn bộ luồng vận hành chạy thống nhất qua `uv run traffic-law-qa <lệnh>`:
+## 10. Sổ tay Lệnh CLI Vận hành
 
 ```bash
-# Khởi chạy HTTP Server (chế độ unified hợp nhất hoặc phân tách theo role)
+# Khởi chạy HTTP Server hợp nhất
 uv run traffic-law-qa serve --role unified --host 0.0.0.0 --port 8000
 
-# DataOps: Chuyển đổi PDF/ảnh scan văn bản luật qua Baidu Unlimited-OCR sang JSONL chuẩn
-uv run traffic-law-qa ocr-ingest scan_nd168.pdf \
-  --so-hieu "168/2024/NĐ-CP" \
-  --ten-van-ban "NGHỊ ĐỊNH 168/2024/NĐ-CP" \
-  --loai-van-ban nghi_dinh \
-  --output data/ingested_nd168.jsonl
-
-# DataOps: Kiểm định toàn vẹn dữ liệu, sửa OCR và kiểm tra tham chiếu chéo
+# DataOps: Kiểm định 837 điều khoản & xuất bảng băm provenance SHA-256
 uv run traffic-law-qa dataops-audit
-
-# DataOps: Xuất bảng băm SHA-256 provenance của corpus và cấu hình embedding
 uv run traffic-law-qa manifest
 
-# DataOps: Kiểm tra corpus hoặc nạp index lên collection Qdrant mới (cấm --recreate)
-uv run traffic-law-qa index --validate-only
-QDRANT_COLLECTION=traffic_law_vn_v1 uv run traffic-law-qa index
+# DataOps / MLOps: Đánh chỉ mục vào Shadow Collection lượng tử hóa INT8 & đổi Alias zero-downtime
+QDRANT_COLLECTION=traffic_law_vn__bge_m3__1024d__a1b2c3d4 QDRANT_QUANTIZATION=int8 uv run traffic-law-qa index
+uv run traffic-law-qa switch-alias --alias traffic_law_vn --target traffic_law_vn__bge_m3__1024d__a1b2c3d4
 
-# MLOps: Chạy thực nghiệm Ablation 4 tầng & cổng thăng cấp đa chỉ số
+# MLOps: Chạy Ablation 4 tầng DBSF+PPR, so sánh Ma trận Pareto & Cổng thăng cấp Paired-Bootstrap
 uv run traffic-law-qa ablation
+uv run traffic-law-qa matrix-benchmark
 uv run traffic-law-qa mlops-gate
 
-# Đo độ trễ & Đánh giá Gateway đang chạy
+# Đo độ trễ p50/p95/p99 thực tế trên endpoint đang chạy
 uv run traffic-law-qa latency --url http://127.0.0.1:8000/query --count 30 --concurrency 5
-uv run traffic-law-qa eval --gateway-url http://127.0.0.1:8000 --output data/eval_results.json
-uv run traffic-law-qa check-gate data/eval_results.json data/baseline_results.json
 ```
 
 ---
 
-## 10. Cơ chế Bảo mật & Độ tin cậy
+## 11. Bảo mật, Quality Gate & Triển khai Cloud Production
 
-- **Không Hardcode Bí mật:** Toàn bộ khóa API/DSN nằm ở `.env` (local) hoặc **Google Secret Manager** (Cloud Run); `.env*` và `*.tfvars` bị chặn tuyệt đối ở cả `.gitignore` lẫn `.dockerignore`.
-- **Phân quyền Cấp Đối tượng (Chống IDOR / BOLA):** Mọi câu SQL đọc/sửa/xóa trong `PostgresChatRepository` và `SqliteChatRepository` đều ràng buộc `(id, user_id)` trích từ Google OAuth2 ID Token đã xác thực, trả `404` khi người khác đoán ID phiên.
-- **Bảo vệ Đầu vào & Tệp Tải lên:** Schema Pydantic `extra="forbid"` chặn Mass Assignment (`422`), giới hạn JSON body `16 KiB` (`413`), và `DocumentPageLoaderAdapter` kiểm tra trực tiếp magic bytes nhị phân (`%PDF-`, PNG, JPEG, WEBP) thay vì tin vào đuôi file.
-- **Chống Lạm dụng & Security Headers:** Sliding-window rate limiting theo IP/User (`429` + `Retry-After`), `Cache-Control: no-store` trên `/chat/*` và `/ops/*`, đầy đủ `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `CSP`, ẩn hoàn toàn stack trace trong lỗi trả về, và chạy Docker bằng non-root user (`UID 10001`).
-- **Chống Ảo giác Pháp lý (Anti-Hallucination):** Khi không có điều khoản truy xuất đạt chuẩn, hệ thống trả câu từ chối chuẩn từ resource mà không gọi LLM sinh chữ; khi LLM gặp sự cố, hệ thống tự động hạ cấp an toàn về trích dẫn trực tiếp điều khoản từ Qdrant.
-
----
-
-## 11. Phát triển Cục bộ, Quality Gate & Triển khai Cloud Production
-
-### Cài đặt Cục bộ & Chạy Quality Gate Tự động
 ```bash
-# 1. Đồng bộ chính xác môi trường đã khóa
+# Chạy trọn bộ Backend Quality Gate (giống hệt .github/workflows/ci.yml)
 uv sync --locked
-
-# 2. Chạy toàn bộ Quality Gate Backend (giống hệt .github/workflows/ci.yml)
 uv lock --check
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
 uv run traffic-law-qa dataops-audit
 uv run pytest --cov=traffic_law_qa --cov-fail-under=80
-
-# 3. Chạy Quality Gate Frontend Next.js
-cd frontend && npm ci && npm run test:integration && npm run build
 ```
 
-### Triển khai Google Cloud Run Production (Terraform + Secret Manager)
-1. **Build & Kiểm định Image Bất biến:** Chạy `infra/cloudbuild.yaml` trên Cloud Build (tự động kiểm tra `ruff`, `mypy`, `dataops-audit`, `pytest --cov` trước khi đẩy image lên Artifact Registry).
-2. **Nạp Khóa vào Google Secret Manager:** Tạo các secret `traffic-law-gemini-api-key`, `traffic-law-qdrant-api-key` và `traffic-law-database-url`.
-3. **Cấu hình & Triển khai Terraform (`infra/terraform/main.tf`):**
-   ```bash
-   cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
-   # Điền project_id, image_digest (sha256:...), qdrant_url, google_client_id
-   cd infra/terraform
-   terraform init
-   terraform plan -out=tfplan
-   terraform apply tfplan
-   ```
+- **Kiểm soát Bảo mật Chuyên sâu:** Tuyệt đối không lưu khóa bí mật trong code, ràng buộc quyền sở hữu `(id, user_id)` ở mọi câu truy vấn SQL (`404` chống IDOR/BOLA), chặn trường lạ bằng `extra="forbid"`, giới hạn payload `16 KiB`, xác thực chữ ký nhị phân file PDF/ảnh, giới hạn tần suất trượt theo cửa sổ, gắn đầy đủ CSP/Security Headers và chạy container bằng non-root user (`UID 10001`) triển khai tự động qua Terraform lên Google Cloud Run.
 
 ---
 
-## 12. Hồ sơ Quyết định Kiến trúc (ADRs)
+## 12. Hồ sơ Quyết định Kiến trúc (ADRs) & Nền tảng Big Tech Papers
 
 - [ADR-0001: Kiến trúc Mô-đun Hexagonal Ports-and-Adapters](docs/decisions/0001-hexagonal-modular-architecture.md)
 - [ADR-0002: Chiến lược Cloud Inference, Hybrid RAG, Reranking & Dual-Database](docs/decisions/0002-cloud-inference-rag-and-storage.md)
 - [ADR-0003: Tối ưu Độ chính xác RAG & Độ trễ Đuôi theo Nghiên cứu Khoa học](docs/decisions/0003-accuracy-and-latency-optimizations.md)
 - [ADR-0004: DataOps, Cổng Thăng cấp MLOps & Giám sát SRE/AIOps chuẩn Big Tech](docs/decisions/0004-dataops-mlops-aiops-observability.md)
+- [ADR-0005: Thác nước Suy luận Conformal 4 Tầng, DBSF + HippoRAG-2 PPR & Kiểm định Paired-Bootstrap MLOps](docs/decisions/0005-nextgen-inference-dbsf-ppr-and-conformal-mlops.md)
+
+**Các Công trình Nghiên cứu Nền tảng được Áp dụng / Hỗ trợ:**
+- *PagedAttention / vLLM* (Kwon et al., SOSP 2023) · *RadixAttention / SGLang* (Zheng et al., NeurIPS 2024) · *EAGLE-3 Speculative Decoding* (Li et al., 2025)
+- *FrugalGPT* (Chen et al., Stanford, TMLR 2024) · *RouteLLM* (Ong et al., LMSYS/UC Berkeley, ICLR 2025) · *Adaptive-RAG* (Jeong et al., NAACL 2024) · *CRAG* (Yan et al., 2024)
+- *An Analysis of Fusion Functions for Hybrid Retrieval (DBSF / CC)* (Bruch et al., ACM TOIS 2023) · *HippoRAG 2* (Gutiérrez et al., ICML 2025) · *Matryoshka Representation Learning* (Kusupati et al., NeurIPS)
+- *Conformal Language Modeling / Split Conformal Prediction* (Quach et al., ICLR 2024; Angelopoulos & Bates, 2023) · *Stanford ARES* (Saad-Falcon et al., NAACL 2024) · *Google ML Test Score & TFDV* (Breck et al., MLSys)

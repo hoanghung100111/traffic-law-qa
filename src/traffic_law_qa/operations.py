@@ -1,4 +1,4 @@
-"""Operational batch runners wiring DataOps, MLOps, indexing, benchmark workflows."""
+"""Operational batch runners wiring DataOps, MLOps, alias swaps, matrix benchmarks."""
 
 import hashlib
 import json
@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 import httpx
 
+from traffic_law_qa import ablation_runner
 from traffic_law_qa.adapters.embedding.fastembed_sparse_adapter import FastEmbedSparseAdapter
 from traffic_law_qa.adapters.ocr.baidu_unlimited_ocr_adapter import BaiduUnlimitedOcrAdapter
 from traffic_law_qa.adapters.ocr.document_page_loader import DocumentPageLoaderAdapter
@@ -88,7 +89,7 @@ def run_mlops_promotion_gate(
     settings: AppSettings,
     ablation_report: dict[str, Any],
 ) -> dict[str, Any]:
-    """Evaluate multi-metric MLOps promotion gate producing an auditable artifact."""
+    """Evaluate multi-metric MLOps promotion gate using real per-case bootstrap CI."""
     manifest = generate_corpus_manifest(settings)
     corpus_digest = hashlib.sha256(
         json.dumps(manifest["files"], sort_keys=True).encode("utf-8")
@@ -97,16 +98,102 @@ def run_mlops_promotion_gate(
 
     stages = ablation_report["retrieval_ablation"]
     final_stage = stages["3_plus_reference_graph"]
-    synthetic_case_scores = [float(final_stage["grounding_score"])] * int(final_stage["cases"])
+    raw_per_case = final_stage.get("per_case_scores")
+    case_scores = (
+        [float(val) for val in raw_per_case]
+        if isinstance(raw_per_case, list) and raw_per_case
+        else [float(final_stage["grounding_score"])] * int(final_stage["cases"])
+    )
 
     gate = MlOpsPromotionGate(MlOpsGateThresholds(**settings.ops.mlops_gate.model_dump()))
     decision = gate.enforce(
         stage_metrics=final_stage,
-        case_scores=synthetic_case_scores,
+        case_scores=case_scores,
         corpus_sha256=corpus_digest,
         config_sha256=config_digest,
     )
-    return asdict(decision)
+    payload = asdict(decision)
+    base_stage = stages.get("0_baseline_hybrid_rrf")
+    if isinstance(base_stage, dict) and isinstance(base_stage.get("per_case_scores"), list):
+        base_scores = [float(x) for x in base_stage["per_case_scores"]]
+        if len(base_scores) == len(case_scores):
+            payload["paired_vs_baseline"] = asdict(
+                gate.paired_bootstrap_test(case_scores, base_scores)
+            )
+    return payload
+
+
+def run_model_matrix_benchmark(settings: AppSettings) -> dict[str, Any]:
+    """Compare progressive embedding, fusion, graph, agent configurations with Pareto tags."""
+    ablation = ablation_runner.run_ablation_benchmark(settings)
+    stages = ablation["retrieval_ablation"]
+    gate = MlOpsPromotionGate(MlOpsGateThresholds(**settings.ops.mlops_gate.model_dump()))
+    base_scores = [float(x) for x in stages["0_baseline_hybrid_rrf"]["per_case_scores"]]
+
+    variants: list[dict[str, Any]] = []
+    for stage_name, metrics in stages.items():
+        scores = [float(x) for x in metrics["per_case_scores"]]
+        paired = gate.paired_bootstrap_test(scores, base_scores)
+        variants.append(
+            {
+                "variant": stage_name,
+                "dense_model": ablation["dense_model"],
+                "llm_model": settings.inference.generation.model,
+                "ndcg_at_5": metrics["ndcg_at_5"],
+                "recall_at_5": metrics["recall_at_5"],
+                "grounding_score": metrics["grounding_score"],
+                "retrieval_p95_ms": metrics["retrieval_p95_ms"],
+                "paired_delta_vs_rrf": paired.mean_delta,
+                "paired_p_value": paired.p_value,
+                "significant_win": paired.significant_improvement,
+            }
+        )
+    for row in variants:
+        dominated = any(
+            other["variant"] != row["variant"]
+            and other["ndcg_at_5"] >= row["ndcg_at_5"]
+            and other["grounding_score"] >= row["grounding_score"]
+            and other["retrieval_p95_ms"] <= row["retrieval_p95_ms"]
+            and (
+                other["ndcg_at_5"] > row["ndcg_at_5"]
+                or other["grounding_score"] > row["grounding_score"]
+                or other["retrieval_p95_ms"] < row["retrieval_p95_ms"]
+            )
+            for other in variants
+        )
+        row["pareto_optimal"] = not dominated
+
+    return {
+        "corpus_chunks": ablation["corpus_chunks"],
+        "variants": variants,
+        "agent_tiers": ablation["agent_latency_ablation"],
+    }
+
+
+def run_qdrant_alias_cutover(
+    settings: AppSettings,
+    *,
+    alias_name: str,
+    target_collection: str,
+    previous_collection: str | None = None,
+) -> dict[str, str]:
+    """Atomically repoint a live Qdrant collection alias for zero-downtime rollout."""
+    from qdrant_client import QdrantClient
+
+    qdrant = QdrantClient(
+        url=settings.retriever.qdrant_url,
+        api_key=settings.retriever.qdrant_api_key,
+    )
+    try:
+        writer = QdrantIndexWriterAdapter(qdrant, target_collection)
+        writer.switch_alias(
+            alias_name=alias_name,
+            target_collection=target_collection,
+            previous_collection=previous_collection,
+        )
+        return {"alias": alias_name, "active_collection": target_collection}
+    finally:
+        qdrant.close()
 
 
 def run_corpus_indexing(settings: AppSettings, *, validate_only: bool = False) -> int:
@@ -134,7 +221,11 @@ def run_corpus_indexing(settings: AppSettings, *, validate_only: bool = False) -
             sparse_embedder=FastEmbedSparseAdapter(
                 SparseTextEmbedding(settings.retriever.sparse_model)
             ),
-            index_writer=QdrantIndexWriterAdapter(qdrant, settings.retriever.collection),
+            index_writer=QdrantIndexWriterAdapter(
+                qdrant,
+                settings.retriever.collection,
+                quantization=settings.retriever.quantization,
+            ),
             batch_size=settings.embedding.batch_size,
         )
         return indexer.index(chunks)

@@ -1,5 +1,6 @@
 """Abstract driving port contracts invoked by inbound HTTP or CLI adapters."""
 
+from collections.abc import Iterator
 from typing import Protocol
 
 from traffic_law_qa.domain.entities import Answer, ChatMessage, ChatSession, RetrievalResult
@@ -10,6 +11,13 @@ class QueryUseCasePort(Protocol):
     """Inbound contract executing end-to-end legal question answering."""
 
     def execute(self, query: str, *, use_cache: bool = True) -> Answer: ...
+
+    def execute_stream(
+        self,
+        query: str,
+        *,
+        use_cache: bool = True,
+    ) -> Iterator[dict[str, object]]: ...
 
 
 class ChatUseCasePort(Protocol):

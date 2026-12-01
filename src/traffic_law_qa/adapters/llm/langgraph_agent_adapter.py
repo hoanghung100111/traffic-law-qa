@@ -1,4 +1,4 @@
-"""LangGraph state-machine adapter using parallel retrieval plus single-pass batching."""
+"""LangGraph state-machine adapter with deterministic split plus zero-LLM score grading."""
 
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
@@ -27,7 +27,7 @@ class _GraphState(TypedDict):
 
 
 class LangGraphAgentAdapter:
-    """Executes parallel retrieval plus single-pass batched grading inside LangGraph."""
+    """Executes parallel retrieval with optional deterministic split plus score grading."""
 
     def __init__(
         self,
@@ -38,6 +38,8 @@ class LangGraphAgentAdapter:
         max_sub_questions: int = 4,
         max_rewrites: int = 2,
         top_k_per_question: int = 5,
+        deterministic_decompose: bool = False,
+        score_grader_threshold: float | None = None,
     ) -> None:
         self._model = text_model
         self._retriever = retriever
@@ -46,6 +48,8 @@ class LangGraphAgentAdapter:
         self._max_sub = max_sub_questions
         self._max_rewrites = max_rewrites
         self._top_k = top_k_per_question
+        self._det_decompose = deterministic_decompose
+        self._score_threshold = score_grader_threshold
         self._compiled: Any = self._build_graph()
 
     def answer_complex_query(self, query: str) -> Answer:
@@ -92,6 +96,14 @@ class LangGraphAgentAdapter:
         return graph.compile()
 
     def _node_decompose(self, state: _GraphState) -> _GraphState:
+        if self._det_decompose:
+            fast_clauses = AgentWorkflowRules.split_compound_query(
+                state["query"],
+                limit=self._max_sub,
+            )
+            if fast_clauses is not None:
+                return {**state, "sub_questions": fast_clauses}
+
         prompt = f"{self._prompts['decomposer']}\n\nCâu hỏi gốc: {state['query']}"
         try:
             sub_q = AgentWorkflowRules.parse_sub_questions(
@@ -133,6 +145,14 @@ class LangGraphAgentAdapter:
             if not chunks:
                 relevant[sq] = []
                 needs_rewrite.append(sq)
+
+        if self._score_threshold is not None:
+            for sq, chunks in non_empty:
+                kept = AgentWorkflowRules.filter_by_score_threshold(chunks, self._score_threshold)
+                relevant[sq] = kept
+                if not kept:
+                    needs_rewrite.append(sq)
+            return {**state, "relevant_chunks": relevant, "needs_rewrite": needs_rewrite}
 
         if len(non_empty) > 1 and "batch_grader" in self._prompts:
             decisions_map = self._grade_in_single_batch(non_empty)

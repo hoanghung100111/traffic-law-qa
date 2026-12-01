@@ -19,6 +19,8 @@ backend = "redis"
 version = "v1"
 ttl_seconds = 86400
 socket_timeout_seconds = 0.25
+semantic_enabled = true
+semantic_threshold = 0.93
 
 [database]
 backend = "sqlite"

@@ -1,11 +1,11 @@
-"""Pure domain MLOps promotion gate combining ARES triad checks with bootstrap CI."""
+"""Pure domain MLOps promotion gate with ARES triad checks plus paired bootstrap."""
 
 import math
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from traffic_law_qa.domain.exceptions import EvaluationGateError
+from traffic_law_qa.domain.exceptions import EvaluationGateError, ValidationError
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,17 @@ class MlOpsGateThresholds:
     max_retrieval_p95_ms: float = 500.0
     bootstrap_resamples: int = 200
     random_seed: int = 42
+
+
+@dataclass(frozen=True)
+class PairedBootstrapOutcome:
+    """Statistical comparison between candidate model version versus baseline."""
+
+    mean_delta: float
+    delta_ci_95: tuple[float, float]
+    p_value: float
+    significant_improvement: bool
+    non_inferior: bool
 
 
 @dataclass(frozen=True)
@@ -114,6 +125,42 @@ class MlOpsPromotionGate:
         if result.decision != "PROMOTE":
             raise EvaluationGateError("; ".join(result.failed_checks))
         return result
+
+    def paired_bootstrap_test(
+        self,
+        candidate_scores: Sequence[float],
+        baseline_scores: Sequence[float],
+        non_inferiority_margin: float = 0.02,
+    ) -> PairedBootstrapOutcome:
+        """Test statistical superiority or non-inferiority across paired benchmark cases."""
+        if not candidate_scores or len(candidate_scores) != len(baseline_scores):
+            raise ValidationError("Paired bootstrap requires equal non-empty score sequences")
+        n = len(candidate_scores)
+        diffs = [c - b for c, b in zip(candidate_scores, baseline_scores, strict=True)]
+        mean_delta = sum(diffs) / n
+
+        rng = random.Random(self._thresholds.random_seed)
+        boot_deltas: list[float] = []
+        non_positive = 0
+        for _ in range(self._thresholds.bootstrap_resamples):
+            sample_mean = sum(rng.choice(diffs) for _ in range(n)) / n
+            boot_deltas.append(sample_mean)
+            if sample_mean <= 0.0:
+                non_positive += 1
+
+        boot_deltas.sort()
+        low_idx = max(0, int(math.floor(0.025 * len(boot_deltas))))
+        high_idx = min(len(boot_deltas) - 1, int(math.ceil(0.975 * len(boot_deltas))) - 1)
+        ci_low = round(boot_deltas[low_idx], 4)
+        ci_high = round(boot_deltas[high_idx], 4)
+        p_val = round(non_positive / len(boot_deltas), 4)
+        return PairedBootstrapOutcome(
+            mean_delta=round(mean_delta, 4),
+            delta_ci_95=(ci_low, ci_high),
+            p_value=p_val,
+            significant_improvement=(p_val < 0.05 and mean_delta > 0.0),
+            non_inferior=(ci_low >= -abs(non_inferiority_margin)),
+        )
 
     def _bootstrap_ci_95(self, scores: Sequence[float]) -> tuple[float, float]:
         if not scores:

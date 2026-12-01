@@ -1,4 +1,4 @@
-"""Reproducible real-corpus ablation study measuring retrieval accuracy plus agent latency."""
+"""Reproducible real-corpus ablation study measuring DBSF, PPR, zero-LLM-grader agent."""
 
 import json
 import time
@@ -7,6 +7,9 @@ from typing import Any
 
 from traffic_law_qa.adapters.embedding.fastembed_dense_adapter import FastEmbedDenseAdapter
 from traffic_law_qa.adapters.embedding.fastembed_sparse_adapter import FastEmbedSparseAdapter
+from traffic_law_qa.adapters.embedding.memoized_embedding_adapter import (
+    MemoizedDenseEmbeddingAdapter,
+)
 from traffic_law_qa.adapters.llm.langgraph_agent_adapter import LangGraphAgentAdapter
 from traffic_law_qa.adapters.persistence.jsonl_corpus_loader import JsonlCorpusLoader
 from traffic_law_qa.adapters.search.corpus_chunk_lookup_adapter import InMemoryCorpusLookupAdapter
@@ -34,7 +37,7 @@ def run_ablation_benchmark(
     sparse_override: SparseEmbeddingPort | None = None,
     corpus_override: Sequence[CorpusChunk] | None = None,
 ) -> dict[str, Any]:
-    """Index corpus chunks in Qdrant memory comparing 4 progressive RAG stages."""
+    """Index corpus chunks in Qdrant memory comparing progressive RAG plus agent stages."""
     from qdrant_client import QdrantClient
 
     corpus = (
@@ -43,6 +46,7 @@ def run_ablation_benchmark(
         else JsonlCorpusLoader(
             settings.paths.law_chunks_path,
             settings.paths.decree_chunks_path,
+            ocr_replacements=settings.lexicon.ocr_normalizations,
         ).load_all()
     )
     if dense_override is not None:
@@ -52,7 +56,9 @@ def run_ablation_benchmark(
 
         onnx_dense = TextEmbedding(model_name=ABLATION_DENSE_MODEL)
         dim = len(next(iter(onnx_dense.embed(["probe"]))).tolist())
-        dense = FastEmbedDenseAdapter(model=onnx_dense, dimension=dim, max_texts=256)
+        dense = MemoizedDenseEmbeddingAdapter(
+            FastEmbedDenseAdapter(model=onnx_dense, dimension=dim, max_texts=256)
+        )
 
     if sparse_override is not None:
         sparse: SparseEmbeddingPort = sparse_override
@@ -76,7 +82,8 @@ def run_ablation_benchmark(
         prototype_embeddings=dense.embed_documents(proto_texts),
         gap=settings.retriever.source_gap,
     )
-    search = QdrantSearchAdapter(qdrant, collection, prefetch_multiplier=3)
+    search_rrf = QdrantSearchAdapter(qdrant, collection, prefetch_multiplier=3, fusion_mode="rrf")
+    search_dbsf = QdrantSearchAdapter(qdrant, collection, prefetch_multiplier=3, fusion_mode="dbsf")
     analyzer = build_query_analyzer(settings)
     booster = build_structural_booster(settings)
     graph = LegalReferenceGraph.from_corpus(corpus)
@@ -99,10 +106,10 @@ def run_ablation_benchmark(
     ]
 
     stages_cfg = (
-        ("0_baseline_hybrid_rrf", RetrieveChunksUseCase(dense, sparse, router, search)),
+        ("0_baseline_hybrid_rrf", RetrieveChunksUseCase(dense, sparse, router, search_rrf)),
         (
             "1_plus_query_expansion",
-            RetrieveChunksUseCase(dense, sparse, router, search, query_analyzer=analyzer),
+            RetrieveChunksUseCase(dense, sparse, router, search_dbsf, query_analyzer=analyzer),
         ),
         (
             "2_plus_structural_booster",
@@ -110,7 +117,7 @@ def run_ablation_benchmark(
                 dense,
                 sparse,
                 router,
-                search,
+                search_dbsf,
                 query_analyzer=analyzer,
                 structural_booster=booster,
             ),
@@ -121,7 +128,7 @@ def run_ablation_benchmark(
                 dense,
                 sparse,
                 router,
-                search,
+                search_dbsf,
                 query_analyzer=analyzer,
                 structural_booster=booster,
                 reference_graph=graph,
@@ -157,7 +164,7 @@ def run_ablation_benchmark(
                 citations=ans.citations,
                 cache_hit=False,
             )
-            end_scores.append(scored.score)
+            end_scores.append(round(scored.score, 4))
 
         n = len(legal_cases)
         stage_reports[name] = {
@@ -169,6 +176,7 @@ def run_ablation_benchmark(
             "grounding_score": round(sum(end_scores) / n, 4),
             "retrieval_p50_ms": EvaluationScorer.percentile(latencies, 0.50),
             "retrieval_p95_ms": EvaluationScorer.percentile(latencies, 0.95),
+            "per_case_scores": end_scores,
         }
 
     full_retriever = stages_cfg[-1][1]
@@ -239,6 +247,7 @@ def _benchmark_agent_modes(
                 return "người điều khiển xe mô tô vi phạm quy tắc giao thông Nghị định 168"
             return "Tổng hợp mức phạt theo Điều 7 Nghị định 168/2024/NĐ-CP."
 
+    query = "xe máy vừa say rượu vừa vượt đèn đỏ vừa không mũ phạt sao"
     sequential_prompts = {
         k: v for k, v in settings.prompts.items() if k not in ("batch_grader", "batch_rewriter")
     }
@@ -253,7 +262,7 @@ def _benchmark_agent_modes(
         top_k_per_question=3,
     )
     t0 = time.perf_counter()
-    seq_agent.answer_complex_query("xe máy vừa say rượu vừa vượt đèn đỏ vừa không mũ phạt sao")
+    seq_agent.answer_complex_query(query)
     seq_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     batch_model = SimulatedCloudModel()
@@ -267,13 +276,35 @@ def _benchmark_agent_modes(
         top_k_per_question=3,
     )
     t1 = time.perf_counter()
-    batch_agent.answer_complex_query("xe máy vừa say rượu vừa vượt đèn đỏ vừa không mũ phạt sao")
+    batch_agent.answer_complex_query(query)
     batch_ms = round((time.perf_counter() - t1) * 1000.0, 2)
 
+    fast_model = SimulatedCloudModel()
+    fast_agent = LangGraphAgentAdapter(
+        text_model=fast_model,
+        retriever=retriever,
+        prompts=settings.prompts,
+        insufficient_evidence_answer=settings.responses.insufficient_evidence_answer,
+        max_sub_questions=3,
+        max_rewrites=1,
+        top_k_per_question=3,
+        deterministic_decompose=True,
+        score_grader_threshold=0.35,
+    )
+    t2 = time.perf_counter()
+    fast_agent.answer_complex_query(query)
+    fast_ms = round((time.perf_counter() - t2) * 1000.0, 2)
+
+    denom = max(seq_ms, 0.01)
     return {
         "simulated_provider_rtt_ms": round(rtt_seconds * 1000.0, 1),
         "sequential_agent": {"llm_calls": seq_model.calls, "total_ms": seq_ms},
         "parallel_batched_agent": {"llm_calls": batch_model.calls, "total_ms": batch_ms},
-        "latency_reduction_pct": round((1.0 - (batch_ms / seq_ms)) * 100.0, 2),
+        "zero_llm_grader_agent": {"llm_calls": fast_model.calls, "total_ms": fast_ms},
+        "latency_reduction_pct": round((1.0 - (batch_ms / denom)) * 100.0, 2),
         "llm_call_reduction_pct": round((1.0 - (batch_model.calls / seq_model.calls)) * 100.0, 2),
+        "zero_llm_grader_latency_reduction_pct": round((1.0 - (fast_ms / denom)) * 100.0, 2),
+        "zero_llm_grader_call_reduction_pct": round(
+            (1.0 - (fast_model.calls / seq_model.calls)) * 100.0, 2
+        ),
     }

@@ -1,8 +1,8 @@
 <div align="center">
 
-# Traffic Law QA — Production Hexagonal Legal RAG System
+# Traffic Law QA — Production Hexagonal Legal RAG & Latency-Optimal Inference Platform
 
-**Vietnamese Traffic Law Question Answering Platform**
+**Vietnamese Road Traffic Law Question Answering System**
 *(Law 35/2024/QH15 · Law 36/2024/QH15 · Decree 168/2024/NĐ-CP)*
 
 **[English](README.md) | [Tiếng Việt](README.vi.md)**
@@ -10,8 +10,9 @@
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![uv](https://img.shields.io/badge/Package_Manager-uv-DE5FE9)
 ![Architecture](https://img.shields.io/badge/Architecture-Hexagonal_(Ports_%26_Adapters)-0A7EA4)
-![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(88_files)-2B5B84)
-![Tests](https://img.shields.io/badge/Tests-50_passed_(83.5%25_cov)-2EA44F)
+![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(95_files)-2B5B84)
+![Tests](https://img.shields.io/badge/Tests-65_passed_(83.0%25_cov)-2EA44F)
+![Diagrams](https://img.shields.io/badge/Diagrams-cathrynlavery%2Fdiagram--design-BF4520)
 ![Cloud](https://img.shields.io/badge/Cloud-GCP_Cloud_Run_%2B_Terraform-4285F4?logo=googlecloud&logoColor=white)
 
 </div>
@@ -21,364 +22,265 @@
 ## Table of Contents
 
 1. [Executive Overview & Legal Scope](#1-executive-overview--legal-scope)
-2. [System Architecture (HLD & Hexagonal LLD)](#2-system-architecture-hld--hexagonal-lld)
-3. [Repository Layout & Resource Separation](#3-repository-layout--resource-separation)
-4. [RAG Accuracy & Tail-Latency Engineering](#4-rag-accuracy--tail-latency-engineering)
+2. [Editorial System Architecture (`diagram-design`)](#2-editorial-system-architecture-diagram-design)
+3. [Inference Latency Optimization & LLM-Call Minimization](#3-inference-latency-optimization--llm-call-minimization)
+4. [Next-Generation Legal Retrieval Algorithms (`DBSF` + `HippoRAG-2 PPR`)](#4-next-generation-legal-retrieval-algorithms-dbsf--hipporag-2-ppr)
 5. [Empirical Benchmarks & Reproducible Ablation Study](#5-empirical-benchmarks--reproducible-ablation-study)
-6. [DataOps, MLOps & AIOps / SRE Operations](#6-dataops-mlops--aiops--sre-operations)
-7. [Configuration & Environment Reference](#7-configuration--environment-reference)
-8. [HTTP API Specification](#8-http-api-specification)
-9. [CLI Operations Handbook](#9-cli-operations-handbook)
-10. [Security & Reliability Controls](#10-security--reliability-controls)
-11. [Local Development, Quality Gates & Cloud Deployment](#11-local-development-quality-gates--cloud-deployment)
-12. [Architecture Decision Records (ADRs)](#12-architecture-decision-records-adrs)
+6. [Deep DataOps, Zero-Downtime MLOps Versioning & AIOps Drift Governance](#6-deep-dataops-zero-downtime-mlops-versioning--aiops-drift-governance)
+7. [Repository Layout & Resource Separation](#7-repository-layout--resource-separation)
+8. [Configuration & Environment Reference](#8-configuration--environment-reference)
+9. [HTTP & SSE Streaming API Specification](#9-http--sse-streaming-api-specification)
+10. [CLI Operations Handbook](#10-cli-operations-handbook)
+11. [Security, Quality Gates & Cloud Deployment](#11-security-quality-gates--cloud-deployment)
+12. [Architecture Decision Records & Big Tech Paper Foundations](#12-architecture-decision-records--big-tech-paper-foundations)
 
 ---
 
 ## 1. Executive Overview & Legal Scope
 
-**Traffic Law QA** is a production-ready, cloud-native Retrieval-Augmented Generation (RAG) and Agentic QA backend for Vietnamese road traffic legislation. It is engineered from first principles to demonstrate:
+**Traffic Law QA** is a production-grade, cloud-native Retrieval-Augmented Generation (RAG) and Agentic QA platform for Vietnamese road traffic legislation. Every layer is engineered from first principles and grounded in peer-reviewed systems and ML research:
 
-- **Strict Hexagonal Architecture (Ports & Adapters):** Pure Python standard-library `domain/` layer (`0` external imports), protocol-driven `ports/`, `application/` use cases, single-purpose `adapters/`, and a single composition root (`bootstrap.py`), continuously verified by automated AST architecture tests in CI.
-- **Complete Resource Separation:** All configurations (`configs/*.toml`, `configs/sql/*.sql`), prompt templates (`prompts/`), and corpus datasets (`data/*.jsonl`, `data/eval_test_cases.json`) live strictly outside `src/` and are validated fail-fast via Pydantic at startup.
-- **Literature-Backed Accuracy & Tail-Latency Optimization:** Incorporates ideas from *LegalBench-RAG*, *Anthropic Contextual Retrieval*, *LegalGraphRAG*, *CRAG*, *Adaptive-RAG*, and *Speculative/Parallel RAG*, raising `Hit@1` **12x** (`4.55% → 54.55%`), `Recall@5` **`+40.91 pts`** (`47.73% → 88.64%`), `Grounding Score` **`73.86% → 95.45%`**, and cutting `Retrieval p95` by **`45.6%`** and multi-hop Agent LLM calls by **`44.4%`**.
-- **Full-Lifecycle Ops in One Modular Repo:**
-  - **DataOps:** Baidu **Unlimited-OCR / Unlimited-OCR-2** multi-page PDF/image ingestion (`pypdfium2` + magic-byte validation), deterministic legal Markdown chunking, OCR sanitization, and TFDV-style corpus auditing (`837/837` chunks, `313/313` resolved cross-references).
-  - **MLOps:** ARES-inspired multi-metric promotion gate with **Bootstrap 95% Confidence Intervals**, SHA-256 provenance manifests, non-destructive blue/green Qdrant collection rollouts, and 4-pillar Google ML Test Score checks.
-  - **AIOps / SRE:** Native **Prometheus `/metrics`** exposition and **`/ops/diagnostics`** implementing Google SRE dual-window (`1h`/`5m`) multi-burn-rate SLO alerting (`14.4x PAGE`, `3.0x TICKET`) plus RCACopilot-style deterministic root-cause localization.
+- **Strict Hexagonal Architecture (Ports & Adapters):** Pure Python standard-library `domain/` layer (`0` third-party imports), `Protocol`-driven `ports/`, `application/` orchestrators, single-responsibility `adapters/`, and one Composition Root (`bootstrap.py`), continuously verified by AST clean-code and layer-isolation invariants in CI.
+- **4-Tier Latency-Optimal Inference Cascade:** Combines **L1 Canonical Exact Cache**, **L2 Entity-Guarded Semantic Cache**, **Split Conformal Routing + Hybrid Jev Escalation**, **Single-Pass Medium Synthesis (`1` LLM call)**, and a **Deterministic-Split + Zero-LLM Score-Graded Agent (`1` LLM call)** — slashing complex multi-violation LLM round-trips by **`88.89%`** (`9 → 1` calls) while eliminating duplicate query embeddings via `MemoizedDenseEmbeddingAdapter`.
+- **Next-Gen Retrieval Mathematics:** Pairs Qdrant **Distribution-Based Score Fusion (`DBSF`, $\mu \pm 3\sigma$)** and optional **`INT8` / Binary in-RAM Quantization** with ratio-preserving **Structural Metadata Boosting** and a `<0.4 ms` sparse **Personalized PageRank (`HippoRAG 2`)** solver over all `837` statutory provisions.
+- **Full-Lifecycle DataOps, MLOps & AIOps:**
+  - **DataOps:** Baidu **Unlimited-OCR / Unlimited-OCR-2** PDF/image transcription, deterministic `Chương → Điều → Khoản` chunking, systematic OCR hygiene, and TFDV-style corpus auditing (`837/837` provisions, `313/313` resolved cross-references).
+  - **MLOps:** True per-case **Bootstrap 95% Confidence Intervals**, **Paired Bootstrap Significance Testing ($p$-values)** across `(Embedding × LLM)` matrices, versioned shadow Qdrant collections, and atomic zero-downtime **`switch-alias`** cutovers.
+  - **AIOps / SRE:** Native Prometheus `/metrics` and `/ops/diagnostics` enforcing Google SRE dual-window (`1h`/`5m`) multi-burn-rate SLOs (`14.4x PAGE`, `3.0x TICKET`) and RCACopilot deterministic root-cause localization.
 
 ### Verified Legal Corpus Scope (`837` Provisions)
 | Source File | Document | Type (`loai_van_ban`) | Chunks | Key Coverage |
 |---|---|---|---:|---|
-| `data/all_chunks_final.jsonl` | Law `35/2024/QH15` (Road Law) & Law `36/2024/QH15` (Road Traffic Order & Safety Law) | `luat` | `507` | Traffic rules, right-of-way, driver age/licensing, vehicle service life |
+| `data/all_chunks_final.jsonl` | Law `35/2024/QH15` (Road Law) & Law `36/2024/QH15` (Road Traffic Order & Safety Law) | `luat` | `507` | Traffic rules, right-of-way, driver licensing, vehicle service life |
 | `data/nd168_chunks_v5.jsonl` | Decree `168/2024/NĐ-CP` (effective Jan 1, 2025) | `nghi_dinh` | `330` | Monetary fine brackets (`46.36%` of clauses), license point deductions (`dieu_6_khoan_16`, `dieu_7_khoan_13`), `313` cross-references |
 
 ---
 
-## 2. System Architecture (HLD & Hexagonal LLD)
+## 2. Editorial System Architecture (`diagram-design`)
 
-### High-Level Component Diagram
+All architectural schematics in `docs/diagrams/` are authored and verified using the **[`cathrynlavery/diagram-design`](https://github.com/cathrynlavery/diagram-design)** editorial SVG design system (`self_check.py` + `verify_geometry.py` with `0` collision findings, exported as standalone scoped SVGs via `export_svg.py`):
+- **Deliberate Visual Hierarchy:** White-smoke paper (`#f5f5f5`), jet-black typography (`#2d3142`), blue-slate orthogonal routing (`#4f5d75`), and burnt-tangerine focal accents (`#bf4520`) restricted to `1–2` critical control-plane nodes per figure.
+- **Zero-Runtime Overhead:** Self-contained HTML sources (`docs/diagrams/*.html`) paired with XML-verified standalone SVGs (`docs/diagrams/*.svg`) rendered natively without client JavaScript.
 
-```mermaid
-flowchart LR
-    Client["Next.js BFF / Web Client"] --> MW["Security & Telemetry Middleware<br/>(Request-ID, Body Limit, Headers, RED Metrics)"]
-    MW --> HTTP["Driving HTTP Adapters<br/>(/query, /chat/*, /metrics, /ops/diagnostics)"]
-    HTTP --> UC["Application Use Cases<br/>(AnswerQuery, RetrieveChunks, RunLegalAgent, ManageChat, IngestLegalDocument)"]
-    UC --> DOM["Pure Domain Layer (Stdlib Only)<br/>(QueryClassifier, LegalQueryAnalyzer, StructuralBooster, LegalReferenceGraph,<br/>LegalMarkdownChunker, DataQualityAuditor, MlOpsGate, IncidentDiagnostician)"]
-    UC --> PORTS["Abstract Ports (Protocols)"]
-    PORTS --> QDRANT["Qdrant Hybrid Search & Safe Indexer<br/>(Dense Cosine + BM25 IDF via RRF)"]
-    PORTS --> LLM["LiteLLM & Parallel-Batched LangGraph<br/>(Gemini / OpenAI)"]
-    PORTS --> RERANK["Gated Cross-Encoder Reranker<br/>(BAAI/bge-reranker-v2-m3)"]
-    PORTS --> OCR["Baidu Unlimited-OCR Adapter<br/>(Qianfan Cloud / vLLM + pypdfium2)"]
-    PORTS --> DB["Dual DB Adapter<br/>(Cloud SQL PostgreSQL / Local SQLite)"]
-    PORTS --> CACHE["Versioned Fail-Open Cache<br/>(Redis Memorystore / In-Memory TTL)"]
-```
+### 2.1. Hexagonal Topology & Single-Embed Execution Plane
 
-### Request Execution Flow (`POST /query`)
+<p align="center">
+  <img src="docs/diagrams/hexagonal-architecture.svg" alt="Hexagonal Legal RAG Architecture" width="100%"/>
+</p>
 
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant MW as Security & Telemetry MW
-    participant UC as AnswerQueryUseCase
-    participant CACHE as AnswerCachePort
-    participant RET as RetrieveChunksUseCase
-    participant AG as LangGraphAgentAdapter
-    participant TEL as TelemetryAggregator
-
-    C->>MW: POST /query {query}
-    MW->>UC: execute(query)
-    UC->>CACHE: get(canonical_key)
-    alt Cache Hit
-        CACHE-->>UC: Cached Answer
-    else Cache Miss
-        UC->>UC: QueryClassifier (keywords -> dense cosine)
-        alt simple_legal
-            UC->>RET: Analyze -> Hybrid RRF -> StructuralBoost -> GatedRerank -> ReferenceGraph
-            RET-->>UC: Grounded Ranked Chunks
-        else complex_legal
-            UC->>AG: Decompose -> Parallel Retrieve -> Single-Pass Batch Grade/Rewrite -> Synthesize
-            AG-->>UC: Synthesized Answer + Citations
-            Note over UC,AG: On upstream LLM error -> deterministic fallback to RetrieveChunksUseCase
-        end
-        UC->>CACHE: put(canonical_key, answer)
-    end
-    UC->>TEL: record_rag_outcome(class, cache_hit, citations, stage_timings)
-    MW->>TEL: record_http_request(status, duration_ms)
-    MW-->>C: 200 JSON {answer, citations, latency_ms, stage_timings_ms} + X-Request-Id
-```
-
-### Enforced Dependency Direction (`tests/unit/test_architecture_invariants.py`)
+### 2.2. Enforced Layer Isolation (`tests/unit/test_architecture_invariants.py`)
 
 | Layer | Allowed Internal Imports | Third-Party Libraries | Responsibility |
 |---|---|---|---|
-| `domain/` | `domain` only | **None (Python 3.11 stdlib only)** | Business entities, value objects, math/scoring, graph, chunking, SRE/RCA rules |
+| `domain/` | `domain` only | **None (Python 3.11 stdlib only)** | Entities, Conformal calibration, Guarded Semantic Cache, PPR graph, Booster, Paired Bootstrap MLOps, SRE/RCA |
 | `ports/` | `domain`, `ports` | **None (stdlib only)** | Abstract `Protocol` contracts for inbound & outbound boundaries |
-| `application/` | `domain`, `ports`, `application` | **None (stdlib only)** | Use-case orchestration, stage timing instrumentation, ownership checks |
-| `adapters/` | `domain`, `ports`, `adapters` | Infrastructure SDKs (`fastapi`, `psycopg`, `qdrant-client`, `litellm`, `fastembed`, `pypdfium2`, etc.) | Technical implementations (never imports `application` or `config`) |
-| `bootstrap.py` & `rag_wiring.py` | All layers | Wiring factories | Sole Composition Root supporting `unified` & `distributed` deployment roles |
-| `cli.py` | `bootstrap`, `operations`, `ablation_runner`, `config` | `uvicorn` | Thin CLI argument parser |
+| `application/` | `domain`, `ports`, `application` | **None (stdlib only)** | 4-tier cascade orchestration, stage timing instrumentation, SSE streaming, BOLA checks |
+| `adapters/` | `domain`, `ports`, `adapters` | `fastapi`, `psycopg`, `qdrant-client`, `litellm`, `fastembed`, `pypdfium2`, `redis` | Single-responsibility technical adapters (`<= 320` lines per file) |
+| `bootstrap.py` & `rag_wiring.py` | All layers | Wiring factories | Sole Composition Root supporting both `unified` (1-hop) and `distributed` (4-service) topologies |
 
 ---
 
-## 3. Repository Layout & Resource Separation
+## 3. Inference Latency Optimization & LLM-Call Minimization
 
-```text
-traffic-law-qa/
-├── pyproject.toml                  # Single source of truth: uv, ruff, strict mypy, pytest-cov
-├── uv.lock                         # Locked deterministic dependency graph (147 packages)
-├── .python-version                 # Pinned Python 3.11
-├── Dockerfile                      # Multi-stage non-root (UID 10001) container built from uv.lock
-├── .env.example                    # Environment variable template (zero real secrets)
-├── README.md & README.vi.md        # Bilingual system & operations documentation
-├── configs/                        # PURE CONFIGURATION & DDL RESOURCES (zero .py files)
-│   ├── app.toml                    # Server, deployment mode, CORS, rate limits, cache, DB, paths
-│   ├── inference.toml              # LiteLLM generation, agent loop bounds, reranking
-│   ├── embedding.toml              # Provider (local_torch | fastembed | litellm | http), batch size
-│   ├── retriever.toml              # Hybrid RRF, boosting weights, graph expansion, rerank gate
-│   ├── classifier.toml             # Intent thresholds, prototypes, keyword rules
-│   ├── legal_lexicon.toml          # Colloquial->statutory lexicon, vehicle articles, OCR repair rules
-│   ├── ocr.toml                    # Baidu Unlimited-OCR / Unlimited-OCR-2 endpoint & batching config
-│   ├── ops.toml                    # DataOps bounds, MLOps gate thresholds, SRE multi-burn-rate SLOs
-│   ├── eval_gate.json              # Legacy regression baseline gate
-│   └── sql/                        # sqlite_chat_schema.sql & postgres_chat_schema.sql
-├── prompts/                        # PURE PROMPT & RESPONSE RESOURCES
-│   ├── agent/                      # decomposer.txt, grader.txt, rewriter.txt, synthesizer.txt, batch_grader.txt, batch_rewriter.txt
-│   ├── ocr_legal_markdown.txt      # Structured Vietnamese legal OCR prompt for Baidu Unlimited-OCR
-│   └── responses.toml              # Externalized fallback & legal disclaimer templates
-├── data/                           # PURE CORPUS & BENCHMARK DATA RESOURCES
-│   ├── all_chunks_final.jsonl      # 507 provisions (Laws 35/2024/QH15 & 36/2024/QH15)
-│   ├── nd168_chunks_v5.jsonl       # 330 provisions (Decree 168/2024/NĐ-CP)
-│   └── eval_test_cases.json        # 24 verified golden benchmark cases with expected_chunk_ids
-├── infra/                          # CLOUD PRODUCTION INFRASTRUCTURE AS CODE
-│   ├── cloudbuild.yaml             # Quality-gated (ruff, mypy, dataops-audit, pytest) Docker build
-│   └── terraform/                  # main.tf (Cloud Run v2, Secret Manager, least-privilege SA) & terraform.tfvars.example
-├── docs/decisions/                 # Architecture Decision Records (ADR-0001 through ADR-0004)
-├── src/traffic_law_qa/             # Hexagonal Python backend package
-├── frontend/ & web/                # Next.js BFF proxy UI & static web client
-└── tests/                          # Unit, AST architecture, security/BOLA, integration tests (50 tests)
-```
+<p align="center">
+  <img src="docs/diagrams/adaptive-inference-cascade.svg" alt="4-Tier Latency-Optimal Inference Cascade" width="100%"/>
+</p>
+
+To achieve sub-110ms retrieval latency and cut upstream LLM API calls by **60%–89%**, the runtime implements six synergistic techniques backed by Big Tech systems and ML literature:
+
+1. **Single-Pass Query Analysis & Memoized Embedding Reuse (`0` Redundant Encodings):**
+   - `AnswerQueryUseCase` executes `LegalQueryAnalyzer.analyze(query)` exactly **once** on entry (Unicode NFC normalization, colloquial slang expansion, citation regex extraction, and word-boundary-safe vehicle detection fixing `"ô tô"` inside `"mô tô"` collisions).
+   - `MemoizedDenseEmbeddingAdapter` caches recent query vectors in thread-safe LRU RAM so **Semantic Cache lookup**, **Conformal Classification**, **Source Routing**, and **Qdrant Hybrid Search** share a single dense vector (`1x` model/network pass instead of `2–3x`).
+2. **Two-Tier Answer Caching (`L1` Exact Redis + `L2` Entity-Guarded Semantic Cache):**
+   - Standard semantic caches risk catastrophic legal collisions (e.g., `"xe máy vượt đèn đỏ"` vs. `"ô tô vượt đèn đỏ"` share `>0.94` cosine similarity but carry `3x` different statutory fines).
+   - `GuardedSemanticCache` (`domain/semantic_cache.py`) partitions L2-normalized vectors by `(cache_version, embedding_model, vehicle_type, explicit_so_hieu, explicit_dieu, explicit_khoan, asks_fine, asks_point_deduction)` before matching cosine similarity $\ge 0.93$, serving paraphrased queries in **`<1 ms` with `0` LLM calls** and zero cross-vehicle leakage.
+3. **Split Conformal Routing & Hybrid `Jev` Escalation (*FrugalGPT*, *RouteLLM*, *Conformal Prediction*):**
+   - `QueryClassifier` combines Unicode word-boundary regexes (`(?<!\w)...(?!\w)`) and traffic-domain safety guards with **`SplitConformalCalibrator`** (`domain/conformal_calibrator.py`), which computes finite-sample $(1-\alpha)$ non-conformity quantiles $\hat{q}_{1-\alpha}$ over calibrated centroid softmax probabilities:
+     $$C(x) = \{y \in \mathcal{Y} : 1 - \hat{p}(y \mid x) \le \hat{q}_{1-\alpha}\}$$
+   - **Role of TypeSafe `Jev` (`JevClassifierAdapter`):** Rather than paying `200–3,000 ms` WAN RTT on clear queries, `Jev` supports two production modes:
+     - **Hybrid Uncertainty Escalation (`JEV_ESCALATION_ONLY=true`):** Local conformal routing handles singleton-certain queries (`|C(x)| == 1`) in `<1 ms`, escalating to TypeSafe's non-autoregressive System One `Jev` model only on ambiguous multi-label prediction sets (`|C(x)| > 1`).
+     - **Offline Teacher Distillation:** Labels silver Vietnamese datasets (`easy / medium / hard / out_of_scope`) offline to calibrate local thresholds without runtime network overhead.
+4. **Tier 2 Single-Pass `MEDIUM` Synthesis (`5` LLM Calls $\rightarrow$ `1` LLM Call):**
+   - Comparative and conditional queries (`difficulty = medium`, e.g., *"So sánh mức phạt nồng độ cồn giữa xe máy và ô tô"*) bypass the multi-step LangGraph loop entirely, running parallel dual-vehicle retrieval (`ThreadPoolExecutor`) followed by **one** grounded synthesis completion.
+5. **Tier 3 Deterministic Multi-Violation Splitter & Zero-LLM Score Grader (`9` Calls $\rightarrow$ `1` Call):**
+   - `AgentWorkflowRules.split_compound_query` deterministically decomposes coordinate Vietnamese multi-violation queries (*"vừa ... vừa ..."*, *"đồng thời"*, *"kèm theo"*) in `<0.2 ms` while preserving the vehicle subject across every sub-clause (`0` Decomposer LLM calls).
+   - Following the lightweight-evaluator design of *CRAG*, `LangGraphAgentAdapter` grades retrieved provisions directly via calibrated relevance scores (`score_grader_threshold = 0.35` / Cross-Encoder) in `<0.05 ms` instead of shipping 20 full-text chunks to a generative LLM boolean grader (`0` Grader LLM calls).
+6. **Real-Time SSE Token Streaming & Self-Hosted Serving Readiness:**
+   - `POST /query/stream` (`text/event-stream`) and `LiteLLMGenerationAdapter.generate_stream` stream incremental deltas (`event: metadata` $\rightarrow$ `event: delta` $\rightarrow$ `event: done`) to slash perceived Time-To-First-Token (TTFT), compatible out-of-the-box with cloud APIs and self-hosted **SGLang (`RadixAttention` + `EAGLE-3` speculative decoding)** or **vLLM (`PagedAttention`)** OpenAI-compatible endpoints.
 
 ---
 
-## 4. RAG Accuracy & Tail-Latency Engineering
+## 4. Next-Generation Legal Retrieval Algorithms (`DBSF` + `HippoRAG-2 PPR`)
 
-Four concrete domain failure modes were identified by profiling the 837-chunk corpus and solved using research-backed techniques (detailed in [ADR-0003](docs/decisions/0003-accuracy-and-latency-optimizations.md)):
+<p align="center">
+  <img src="docs/diagrams/mlops-retrieval-flywheel.svg" alt="Zero-Downtime MLOps Versioning and DBSF PageRank Retrieval" width="100%"/>
+</p>
 
-1. **Colloquial-to-Statutory Vocabulary Gap (*Anthropic Contextual Retrieval*, 2024):**
-   - `LegalQueryAnalyzer` expands everyday Vietnamese phrasing (*"vượt đèn đỏ"*, *"kẹp 3"*, *"bằng lái"*, *"không gương"*) into statutory terms (*"không chấp hành hiệu lệnh của đèn tín hiệu giao thông"*, *"chở theo từ 03 người trở lên"*, *"giấy phép lái xe"*) loaded from `configs/legal_lexicon.toml`.
-   - Penalty/point-deduction intent routes directly to `LegalSource.NGHI_DINH`, eliminating double-fallback Qdrant queries and cutting `Retrieval p95` by **`45.6%`**.
-2. **Cross-Vehicle & Substring BM25 Pollution:**
-   - Articles `6/13` (automobiles), `7/14` (motorcycles), and `8/16/19` (*"xe máy chuyên dùng"* — specialized machinery sharing the substring *"xe máy"*) use ~90% identical violation wording.
-   - `StructuralBooster` applies ratio-preserving score normalization (`score / max_score`) followed by configurable boosts/penalties for vehicle alignment, explicit `Điều`/`Khoản`/`Số hiệu` citations, fine-bracket presence, and Article `18` driver-license violations.
-3. **Decoupled Monetary Fines & License Point Deductions (*LegalGraphRAG*):**
-   - In Decree `168/2024/NĐ-CP`, fine amounts reside in clauses `1–11` while license point deductions reside in terminal clauses (`dieu_6_khoan_16`, `dieu_7_khoan_13`).
-   - `LegalReferenceGraph` + O(1) `InMemoryCorpusLookupAdapter` automatically link primary fine clauses to their corresponding point-deduction clauses and `_p1/_p2` split siblings without requiring an external graph database.
-4. **Tail-Latency & Token-Cost Optimization (*CRAG*, *Adaptive-RAG*, *Speculative/Parallel RAG*):**
-   - **Confidence-Gated Reranking (`GatedRerankerAdapter`):** Skips Cross-Encoder inference when top-1 margin exceeds `fast_exit_margin = 0.25`.
-   - **Parallel-Batched Agent (`LangGraphAgentAdapter`):** Fetches all decomposed sub-questions concurrently via `ThreadPoolExecutor` and collapses `K` sequential grading/rewriting LLM calls into single-pass batched JSON prompts (`batch_grader.txt`, `batch_rewriter.txt`).
-   - **Canonical Query Caching:** Unicode NFC + lowercase + punctuation normalization increases exact-match cache hit rates safely without semantic collision risks.
+1. **Distribution-Based Score Fusion (`Fusion.DBSF` — *Bruch et al.*, ACM TOIS):**
+   - Replaces rank-only Reciprocal Rank Fusion (`RRF`) as the default hybrid combiner in `QdrantSearchAdapter`. By normalizing dense cosine and BM25/sparse IDF scores over their candidate distribution ($\mu \pm 3\sigma$), `DBSF` preserves strong score separation when exact statutory citations (`Điều 7 Khoản 7`) or technical phrases match decisively — with **`0 ms` latency overhead**.
+2. **Ratio-Normalized Structural Metadata Booster (`StructuralBooster`):**
+   - Separates `xe_may` (Articles `7, 14`), `oto` (Articles `6, 13, 20, 21`), and `xe_may_chuyen_dung` (Articles `8, 16, 19`), pins explicit `Điều`/`Khoản`/`Số hiệu` citations, boosts fine-bearing provisions on penalty queries, and aligns Article `18` driver-license offenses.
+3. **Sparse Personalized PageRank over Statutory Cross-References (*HippoRAG 2*, ICML 2025):**
+   - `PersonalizedPageRank` (`domain/personalized_pagerank.py`) models `LegalReferenceGraph` (`837` provisions, `313` statutory cross-references, terminal point-deduction clauses `dieu_6_khoan_16` & `dieu_7_khoan_13`, and `_p1/_p2` split siblings) as a row-normalized sparse transition graph and runs 6 power iterations in **`<0.4 ms`**:
+     $$\pi^{(t+1)} = (1 - \gamma)\, s_0 + \gamma\, P^\top \pi^{(t)}, \quad \gamma = 0.22$$
+   - Propagates relevance mathematically across multi-hop statutory chains (`Traffic Rule in Law 36/2024` $\leftrightarrow$ `Monetary Fine Clause in Decree 168` $\leftrightarrow$ `License Point Deduction Clause`) without external graph-DB network hops.
+4. **Confidence-Gated Cross-Encoder & In-RAM Vector Quantization:**
+   - `GatedRerankerAdapter` invokes `BAAI/bge-reranker-v2-m3` only when the top-1 score margin falls below `fast_exit_margin = 0.25`.
+   - `QdrantIndexWriterAdapter` supports **`INT8` Scalar Quantization (`quantile=0.99, always_ram=True`)** and **`1-bit` Binary Quantization** with `QuantizationSearchParams(rescore=True, oversampling=2.0)` for `4x–32x` RAM compression and SIMD-accelerated candidate prefetching.
 
 ---
 
 ## 5. Empirical Benchmarks & Reproducible Ablation Study
 
-> All metrics below are **actual measured results** obtained directly from this repository. Reproduction commands are provided for independent verification.
+> Every metric below is measured directly from this repository (`uv run traffic-law-qa ablation` & `uv run traffic-law-qa matrix-benchmark`).
 
-### 5.1. 4-Stage Real-Corpus Retrieval Ablation (`837` Chunks)
-
-- **Command:** `uv run traffic-law-qa ablation`
-- **Conditions:** Full `837`-chunk corpus indexed in Qdrant (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` quantized ONNX dense + `Qdrant/bm25` sparse RRF), evaluated on all `22` verified legal cases (`top_k = 5`, Decree `168/2024/NĐ-CP` + Laws `35, 36/2024/QH15`).
+### 5.1. Real-Corpus Retrieval Ablation (`837` Provisions, `22` Verified Legal Cases)
 
 | RAG Pipeline Stage | Hit@1 | Recall@5 | MRR@5 | nDCG@5 | Grounding Score | Retrieval p95 (ms) |
 |---|---:|---:|---:|---:|---:|---:|
-| **0. Baseline Hybrid RRF** *(Dense + BM25)* | `4.55%` | `47.73%` | `0.2076` | `0.2731` | `73.86%` | `189.00` |
-| **1. + Contextual Query Expansion & Penalty Routing** | `4.55%` | `68.18%` | `0.3447` | `0.4237` | `88.64%` | `102.93` |
-| **2. + Structural Vehicle & Citation Booster** | **`54.55%`** | **`88.64%`** | **`0.6985`** | **`0.7301`** | **`95.45%`** | `108.77` |
-| **3. + Bidirectional Reference Graph (`dieu_7_k13` / `dieu_6_k16`)** | **`54.55%`** | **`88.64%`** | **`0.6985`** | **`0.7301`** | **`95.45%`** | **`102.82`** |
-| **Net Improvement (Stage 3 vs. Baseline)** | **`+50.00 pts (12x)`** | **`+40.91 pts`** | **`+0.4909 (3.36x)`** | **`+0.4570 (2.67x)`** | **`+21.59 pts`** | **`-45.60%`** |
+| **0. Baseline Hybrid RRF** *(Dense + BM25)* | `4.55%` | `47.73%` | `0.2152` | `0.2791` | `73.86%` | `136.82` |
+| **1. + Contextual Expansion, Penalty Routing & DBSF** | `27.27%` | `72.73%` | `0.4576` | `0.5200` | `89.77%` | `116.86` |
+| **2. + Ratio-Normalized Structural Booster** | **`59.09%`** | `86.36%` | **`0.7311`** | `0.7511` | **`97.73%`** | `92.13` |
+| **3. + HippoRAG-2 Personalized PageRank (`DBSF + PPR`)** | **`59.09%`** | **`88.64%`** | **`0.7311`** | **`0.7619`** | **`97.73%`** | **`67.53`** |
+| **Net Gain vs. Baseline** | **`+54.54 pts (13x)`** | **`+40.91 pts`** | **`+0.5159 (3.40x)`** | **`+0.4828 (2.73x)`** | **`+23.87 pts (p = 0.000)`** | **`-50.64%`** |
 
-### 5.2. Multi-Hop Complex Agent Latency & LLM Call Ablation
+- **MLOps Promotion Gate (`uv run traffic-law-qa mlops-gate`):** `decision: PROMOTE` · `ml_test_score_passed: 4/4` · Per-Case Grounding **95% Bootstrap CI `[94.32%, 100.00%]`** · Paired Bootstrap vs. Baseline `mean_delta = +0.2386` (`95% CI [+0.1591, +0.3182]`, `p = 0.0`).
 
-- **Conditions:** `3` decomposed sub-questions with `1` CRAG rewrite cycle (`2` failing sub-questions rewritten and re-retrieved), measured over real Qdrant retrieval + `250 ms` simulated provider RTT per LLM call.
+### 5.2. Complex Multi-Violation Agent LLM-Call & Latency Progression
 
-| Agent Architecture | LLM Calls / Query | Total Latency (ms) | Reduction |
+Measured on `3` simultaneous traffic violations (`250 ms` simulated provider RTT per LLM call + real Qdrant hybrid retrieval):
+
+| Agent Generation | LLM Calls / Query | End-to-End Latency | Call & Latency Reduction vs. Legacy |
 |---|---:|---:|---|
-| **Legacy Sequential LangGraph Loop** | `9` | `2,582.33` | Baseline |
-| **Parallel Retrieval + Single-Pass Batched Agent** | **`5`** | **`1,574.06`** | **`-44.44%` LLM calls · `-39.04%` latency** |
-
-### 5.3. Live HTTP Framework Overhead Benchmark (`Uvicorn`)
-
-- **Conditions:** `30` requests, `concurrency = 5`, cache disabled, local Uvicorn HTTP server backed by in-memory deterministic vector/LLM ports over real corpus payloads (measures HTTP + middleware + Hexagonal orchestration overhead, *not* external cloud LLM RTT):
-  - **Successes:** `30/30` (`0` errors) in `0.307 s`
-  - **End-to-End HTTP Latency:** `p50 = 29.73 ms`, `p95 = 140.33 ms`, `p99 = 145.09 ms`
+| **Gen 1: Legacy Sequential LangGraph Loop** | `9` | `2,645.81 ms` | Baseline |
+| **Gen 2: Parallel Retrieval + Batched JSON Grader/Rewriter** | `5` | `1,565.43 ms` | `-44.44%` LLM calls · `-40.83%` latency |
+| **Gen 3: Deterministic Clause Split + Zero-LLM Score Grader** | **`1`** | **`443.18 ms`** | **`-88.89%` LLM calls · `-83.25%` latency** |
 
 ---
 
-## 6. DataOps, MLOps & AIOps / SRE Operations
+## 6. Deep DataOps, Zero-Downtime MLOps Versioning & AIOps Drift Governance
 
-Grounded in **Google ML Test Score** (*Breck et al.*), **Google TFDV**, **Stanford ARES** (*NAACL 2024*), **Google SRE Workbook Ch. 6**, and **Microsoft RCACopilot** (*EuroSys*) — see [ADR-0004](docs/decisions/0004-dataops-mlops-aiops-observability.md).
-
-### 6.1. DataOps Pipeline (Ingestion, OCR & Hygiene)
-- **Baidu Unlimited-OCR / Unlimited-OCR-2 Ingestion (`traffic-law-qa ocr-ingest`):**
-  - `DocumentPageLoaderAdapter` verifies raw magic bytes (`%PDF-`, PNG, JPEG, WEBP) and size ceilings before rasterizing multi-page PDFs via `pypdfium2`.
-  - `BaiduUnlimitedOcrAdapter` calls Baidu Qianfan Cloud (`unlimited-ocr-2`) or self-hosted `vLLM/SGLang` (`baidu/Unlimited-OCR`) via OpenAI-compatible multimodal chat completions.
-  - `LegalMarkdownChunker` deterministically extracts `Chương`, `Mục`, `Điều`, `Khoản`, fine ranges (`muc_phat_tu`/`muc_phat_den`), and cross-references (`referenced_dieu`) into canonical `.jsonl`.
-- **Automated Corpus Audit (`traffic-law-qa dataops-audit`, enforced in CI & Cloud Build):**
-  - Automatically repairs known OCR typos (`configs/legal_lexicon.toml [ocr_normalizations]`) and verifies volume, fine coverage, chunk length bounds, and cross-reference integrity.
-  - **Verified Corpus Status:** `passed: true` · `837` chunks (`507` statute, `330` decree) · `46.36%` fine coverage · **`313/313` resolved references (`0` unresolved)** · `0` length anomalies.
-
-### 6.2. MLOps Governance (Multi-Metric Promotion Gate)
-- **Command:** `uv run traffic-law-qa mlops-gate [--report ablation.json]`
-- Enforces simultaneous thresholds in `configs/ops.toml [mlops_gate]` (`Recall@5 >= 0.80`, `MRR@5 >= 0.60`, `nDCG@5 >= 0.65`, `Grounding >= 0.88`, `Retrieval p95 <= 500 ms`), computes **Bootstrap 95% Confidence Intervals**, binds corpus + config SHA-256 hashes, and evaluates all **4 Google ML Test Score pillars** (`data_validation`, `model_evaluation`, `infrastructure_reproducibility`, `production_monitoring`) before returning `PROMOTE` or `BLOCK`.
-- Non-destructive blue/green indexing: `QdrantIndexWriterAdapter` refuses `--recreate` and rejects existing collection names.
-
-### 6.3. AIOps & SRE Observability
-- **`GET /metrics`:** Native Prometheus exposition format exporting `traffic_law_qa_http_requests_total`, `traffic_law_qa_http_errors_total`, `traffic_law_qa_rate_limited_total`, `traffic_law_qa_availability_burn_rate{window="long|short"}`, `traffic_law_qa_latency_ms{quantile="0.5|0.95|0.99"}`, and `traffic_law_qa_rag_zero_citation_ratio`.
-- **`GET /ops/diagnostics`:** Computes **Google SRE Dual-Window Error Budget Burn Rates** (`1h` long window / `5m` short window = `1:12` ratio; `14.4x` triggers `PAGE`, `3.0x` triggers `TICKET`) and executes an RCACopilot-inspired fault-localization tree (`UPSTREAM_LLM_DEGRADATION`, `VECTOR_STORE_LATENCY_OR_OUTAGE`, `RETRIEVAL_CORPUS_DRIFT`, `TRAFFIC_ABUSE_SPIKE`) with redacted, human-verifiable runbook actions.
+1. **DataOps Automated Ingestion & Referential Hygiene (`traffic-law-qa ocr-ingest` & `dataops-audit`):**
+   - Verifies binary file magic bytes (`%PDF-`, PNG, JPEG, WEBP), transcribes scans via Baidu `Unlimited-OCR-2` / self-hosted `vLLM`, repairs systematic Vietnamese OCR corruptions, enforces TFDV volume/coverage/length bounds, and emits deterministic SHA-256 corpus + config manifests (`traffic-law-qa manifest`).
+2. **Zero-Downtime Embedding Versioning & Atomic Alias Cutover (`traffic-law-qa switch-alias`):**
+   - Embedding models define incompatible latent vector spaces and are strictly isolated via `QdrantIndexWriterAdapter.build_versioned_collection_name` (`traffic_law_vn__{model_slug}__{dim}d__{corpus_sha8}`).
+   - New model/corpus candidates index into an isolated shadow collection (`--recreate` is hard-blocked), pass offline gating, and cut over atomically in `0 ms` via Qdrant collection aliases (`switch-alias --alias traffic_law_vn --target <shadow_collection>`), while `GuardedSemanticCache` namespaces cache keys by `cache_version:embedding_model`.
+3. **Multi-Model Matrix Evaluation & Paired Bootstrap Gate (`traffic-law-qa matrix-benchmark` & `mlops-gate`):**
+   - Evaluates `(Embedding × Fusion × Graph × LLM)` candidates using real per-case score distributions (`per_case_scores`), computing non-parametric **Bootstrap 95% Confidence Intervals**, **Paired Bootstrap Hypothesis Tests** (`mean_delta`, `delta_ci_95`, one-sided `p_value`, `non_inferior`), **Pareto Frontier** flags, and all **4 Google ML Test Score pillars**.
+4. **SRE Multi-Burn-Rate SLOs & RCACopilot Triage (`GET /metrics` & `GET /ops/diagnostics`):**
+   - Rolling `1h` and `5m` (`1:12`) windows track HTTP `p50/p95/p99`, availability burn rates (`14.4x PAGE`, `3.0x TICKET`), `zero_citation_ratio` corpus drift, and per-stage `retrieve_ms` vs. `generate_ms` latency to isolate upstream LLM degradation vs. vector store latency vs. OOD query drift.
 
 ---
 
-## 7. Configuration & Environment Reference
+## 7. Repository Layout & Resource Separation
 
-Every parameter is externalized in `configs/*.toml` and overridable via environment variables (`.env.example`) with fail-fast Pydantic validation at startup:
+```text
+traffic-law-qa/
+├── pyproject.toml                  # Single source of truth: uv, ruff, strict mypy, pytest-cov
+├── uv.lock                         # Locked deterministic dependency graph
+├── Dockerfile                      # Multi-stage non-root (UID 10001) container built from uv.lock
+├── README.md & README.vi.md        # Bilingual architecture, research & operations documentation
+├── docs/
+│   ├── diagrams/                   # Editorial HTML + standalone SVGs (cathrynlavery/diagram-design)
+│   ├── decisions/                  # Architecture Decision Records (ADR-0001 through ADR-0005)
+│   └── jev-classification.md       # TypeSafe Jev System One configuration & calibration guide
+├── configs/                        # PURE CONFIGURATION & SQL DDL RESOURCES (zero .py files)
+│   ├── app.toml                    # Server, deployment mode, CORS, rate limits, exact+semantic cache, DB
+│   ├── inference.toml              # LiteLLM generation, deterministic split & zero-LLM grader bounds
+│   ├── embedding.toml              # Provider (local_torch | fastembed | litellm | http), model revision
+│   ├── retriever.toml              # DBSF/RRF fusion, quantization, structural boost, PPR graph, rerank gate
+│   ├── classifier.toml             # Conformal quantile, Jev escalation mode, prototypes, boundary keywords
+│   ├── legal_lexicon.toml          # Colloquial->statutory lexicon, vehicle articles, OCR repair rules
+│   ├── ocr.toml & ops.toml         # Baidu Unlimited-OCR config, DataOps bounds, MLOps gate, SRE SLOs
+│   └── sql/                        # sqlite_chat_schema.sql & postgres_chat_schema.sql
+├── prompts/                        # Externalized agent prompts, OCR prompt & legal fallback responses
+├── data/                           # 837 verified statutory chunks (.jsonl) & golden benchmark cases
+├── src/traffic_law_qa/             # Strict Hexagonal Python package (95 strict-typed modules)
+├── frontend/ & web/                # Next.js BFF proxy UI & lightweight web client
+└── tests/                          # Unit, AST architecture, security/BOLA, integration suites (65 tests)
+```
 
-| Subsystem | Config File | Key Environment Variables | Production Cloud Target |
+---
+
+## 8. Configuration & Environment Reference
+
+| Subsystem | Config File | Key Environment Variables | Default / Production Setting |
 |---|---|---|---|
-| **Runtime & Server** | `configs/app.toml` | `DEPLOYMENT_MODE` (`unified` \| `distributed`), `HOST`, `PORT` | Unified Cloud Run container (`1` hop) or 4-service topology |
-| **LLM Generation** | `configs/inference.toml` | `LITELLM_MODEL`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | LiteLLM (`gemini/gemini-2.0-flash-lite`, `temp=0.0`, `timeout=30s`) |
-| **Dense Embeddings** | `configs/embedding.toml` | `EMBEDDING_PROVIDER` (`fastembed` \| `litellm` \| `local_torch` \| `http`), `EMBEDDING_MODEL_NAME` | ONNX CPU (`FastEmbed`), Cloud API (`LiteLLM`), or `AITeamVN/Vietnamese_Embedding` |
-| **Hybrid RAG & Boost** | `configs/retriever.toml`, `configs/legal_lexicon.toml` | `QDRANT_URL`, `QDRANT_KEY`, `QDRANT_COLLECTION`, `SPARSE_MODEL_NAME` | Qdrant Cloud (`Dense Cosine + BM25 IDF` via `RRF`) + Reference Graph |
-| **Cross-Encoder Rerank** | `configs/inference.toml`, `configs/retriever.toml` | `RERANKING_ENABLED`, `RERANKER_MODEL_NAME` | Confidence-gated `BAAI/bge-reranker-v2-m3` (`fast_exit_margin=0.25`) |
-| **Document OCR** | `configs/ocr.toml` | `BAIDU_OCR_ENDPOINT_URL`, `BAIDU_OCR_MODEL`, `BAIDU_OCR_API_KEY` | Baidu **Unlimited-OCR-2** (Qianfan Cloud) or self-hosted `vLLM/SGLang` |
-| **Chat Database** | `configs/app.toml` | `DB_BACKEND` (`postgres` \| `sqlite`), `DATABASE_URL`, `CHAT_DB_PATH` | Cloud SQL / Neon / Supabase PostgreSQL (`psycopg` v3) |
-| **Answer Cache** | `configs/app.toml` | `CACHE_BACKEND` (`redis` \| `memory` \| `disabled`), `REDIS_URL`, `CACHE_VERSION` | Memorystore Redis or per-instance TTL cache (fail-open) |
-| **Ops & SLO Policy** | `configs/ops.toml` | Configured via TOML (`[dataops]`, `[mlops_gate]`, `[slo]`) | CI/CD DataOps/MLOps gates + SRE Burn-Rate alerting |
-| **Security & Auth** | `configs/app.toml` | `GOOGLE_CLIENT_ID`, `INTERNAL_AUTH_MODE` (`google` \| `none`), `RATE_LIMIT_ENABLED` | Google OAuth2 ID Token + Cloud Run IAM OIDC + Rate Limiter |
+| **Server & Topology** | `configs/app.toml` | `DEPLOYMENT_MODE` (`unified` \| `distributed`), `HOST`, `PORT` | `unified` single-hop container |
+| **Dual Answer Cache** | `configs/app.toml` | `CACHE_BACKEND`, `REDIS_URL`, `CACHE_VERSION`, `SEMANTIC_CACHE_ENABLED` | Redis Exact + Entity-Guarded Semantic (`>= 0.93`) |
+| **Conformal & Jev Router** | `configs/classifier.toml` | `TYPESAFE_API_KEY`, `JEV_MODEL`, `JEV_MIN_CONFIDENCE`, `JEV_ESCALATION_ONLY` | Boundary Keywords + Conformal Margin + Optional Jev |
+| **Dense Embeddings** | `configs/embedding.toml` | `EMBEDDING_PROVIDER` (`fastembed` \| `local_torch` \| `litellm` \| `http`), `EMBEDDING_MODEL_NAME` | Memoized `DenseEmbeddingPort` (`1x` encode/query) |
+| **DBSF + PPR Retriever** | `configs/retriever.toml` | `QDRANT_URL`, `QDRANT_COLLECTION`, `QDRANT_FUSION_MODE` (`dbsf` \| `rrf`), `QDRANT_QUANTIZATION` (`none` \| `int8` \| `binary`) | `dbsf` fusion + Structural Booster + `6`-step PPR |
+| **Tiered Agent & LLM** | `configs/inference.toml` | `LITELLM_MODEL`, `GEMINI_API_KEY`, `RERANKING_ENABLED` | `deterministic_decompose=true`, `score_grader_threshold=0.35` |
 
 ---
 
-## 8. HTTP API Specification
+## 9. HTTP & SSE Streaming API Specification
 
 | Method & Path | Auth | Description |
 |---|---|---|
-| `GET /health` | Public | Liveness probe (`{"status": "ok"}`) |
-| `GET /ready` | Public | Readiness probe (`{"status": "ready"}`) |
-| `GET /metrics` | Ops | Prometheus exposition format telemetry (`text/plain; version=0.0.4`) |
-| `GET /ops/diagnostics` | Ops | Dual-window SRE burn-rate & RCACopilot incident diagnosis JSON |
-| `POST /query` | Public (Rate-Limited) | Grounded legal QA returning `answer`, `query_class`, `cache_hit`, `citations`, `latency_ms`, `stage_timings_ms` |
-| `GET /chat/sessions` & `/chat/sessions/page` | Google OAuth2 Bearer | List / keyset-paginate caller-owned chat sessions (`Cache-Control: no-store`) |
-| `POST /chat/sessions` | Google OAuth2 Bearer | Create a user-scoped session (`201 Created`) |
-| `PATCH /chat/sessions/{id}` · `DELETE /chat/sessions/{id}` | Google OAuth2 Bearer | Rename or cascade-delete caller-owned session (`404` on IDOR) |
-| `GET /chat/sessions/{id}/messages` & `/page` | Google OAuth2 Bearer | List / keyset-paginate chronological messages |
-| `POST /chat/sessions/{id}/messages` | Google OAuth2 Bearer (Rate-Limited) | Execute fresh RAG answer and persist user+assistant exchange atomically |
-| `POST /encode` · `/retrieve` · `/run` | Internal IAM | Internal role endpoints when running in `distributed` microservice mode |
-
-**Sample `POST /query` Response:**
-```json
-{
-  "query": "vượt đèn đỏ xe máy bị phạt bao nhiêu",
-  "answer": "• Điều 7 Khoản 7 — 168/2024/NĐ-CP: phạt từ 4,000,000 đến 6,000,000 VND\n  ...",
-  "query_class": "simple_legal",
-  "cache_hit": false,
-  "citations": ["Điều 7 Khoản 7 — 168/2024/NĐ-CP"],
-  "latency_ms": 102.82,
-  "stage_timings_ms": {
-    "cache_ms": 0.18,
-    "classify_ms": 0.06,
-    "retrieve_ms": 102.51,
-    "generate_ms": 0.0,
-    "total_ms": 102.82
-  }
-}
-```
+| `GET /health` · `GET /ready` | Public | Liveness & readiness probes |
+| `GET /metrics` | Ops | Native Prometheus exposition metrics (`text/plain; version=0.0.4`) |
+| `GET /ops/diagnostics` | Ops | Dual-window SRE burn-rate & RCACopilot root-cause diagnosis JSON |
+| `POST /query` | Public (Rate-Limited) | Grounded QA returning `answer`, `query_class`, `difficulty`, `cache_hit`, `citations`, `latency_ms`, `stage_timings_ms` |
+| `POST /query/stream` | Public (Rate-Limited) | Low-TTFT Server-Sent Events (`event: metadata` $\rightarrow$ `event: delta` $\rightarrow$ `event: done`) |
+| `/chat/sessions/*` | Google OAuth2 Bearer | BOLA-hardened session & message CRUD with HMAC-opaque keyset pagination |
+| `POST /encode` · `/retrieve` · `/run` | Internal IAM | Internal microservice endpoints in `distributed` deployment mode |
 
 ---
 
-## 9. CLI Operations Handbook
-
-All operational workflows run deterministically via `uv run traffic-law-qa <command>`:
+## 10. CLI Operations Handbook
 
 ```bash
-# Start HTTP server (unified single-container or distributed microservice role)
+# Start unified production server
 uv run traffic-law-qa serve --role unified --host 0.0.0.0 --port 8000
 
-# DataOps: Transcribe scanned legal PDF/images via Baidu Unlimited-OCR into canonical JSONL
-uv run traffic-law-qa ocr-ingest scan_nd168.pdf \
-  --so-hieu "168/2024/NĐ-CP" \
-  --ten-van-ban "NGHỊ ĐỊNH 168/2024/NĐ-CP" \
-  --loai-van-ban nghi_dinh \
-  --output data/ingested_nd168.jsonl
-
-# DataOps: Enforce TFDV-style corpus schema, OCR hygiene & cross-reference audit
+# DataOps: Audit 837 statutory chunks & generate SHA-256 provenance manifest
 uv run traffic-law-qa dataops-audit
-
-# DataOps: Print deterministic SHA-256 provenance manifest for corpus + embedding config
 uv run traffic-law-qa manifest
 
-# DataOps: Validate corpus or index into a brand-new Qdrant collection (--recreate is forbidden)
-uv run traffic-law-qa index --validate-only
-QDRANT_COLLECTION=traffic_law_vn_v1 uv run traffic-law-qa index
+# DataOps / MLOps: Index into a versioned shadow collection & atomically swap live alias
+QDRANT_COLLECTION=traffic_law_vn__bge_m3__1024d__a1b2c3d4 QDRANT_QUANTIZATION=int8 uv run traffic-law-qa index
+uv run traffic-law-qa switch-alias --alias traffic_law_vn --target traffic_law_vn__bge_m3__1024d__a1b2c3d4
 
-# MLOps: Run reproducible 4-stage ablation study & multi-metric promotion gate
+# MLOps: Run 4-stage DBSF+PPR ablation, Pareto matrix benchmark & Paired-Bootstrap promotion gate
 uv run traffic-law-qa ablation
+uv run traffic-law-qa matrix-benchmark
 uv run traffic-law-qa mlops-gate
 
-# Performance & Evaluation: Measure live p50/p95/p99 latency or score a live gateway
+# Live HTTP Latency & Regression Gate
 uv run traffic-law-qa latency --url http://127.0.0.1:8000/query --count 30 --concurrency 5
-uv run traffic-law-qa eval --gateway-url http://127.0.0.1:8000 --output data/eval_results.json
-uv run traffic-law-qa check-gate data/eval_results.json data/baseline_results.json
 ```
 
 ---
 
-## 10. Security & Reliability Controls
+## 11. Security, Quality Gates & Cloud Deployment
 
-- **Zero Hardcoded Secrets:** Credentials live strictly in `.env` (local) or **Google Secret Manager** (Cloud Run); `.env*` and `*.tfvars` are blocked by `.gitignore` and `.dockerignore`.
-- **Object-Level Authorization (Anti-IDOR / BOLA):** Every read/write/delete in `PostgresChatRepository` and `SqliteChatRepository` scopes SQL queries by `(id, user_id)` derived from verified Google OAuth2 ID tokens, returning `404` on cross-user access attempts.
-- **Input & File Hardening:** Strict Pydantic `extra="forbid"` rejects mass assignment (`422`), `16 KiB` JSON body cap (`413`), and `DocumentPageLoaderAdapter` verifies raw binary magic bytes (`%PDF-`, PNG, JPEG, WEBP) rather than trusting file extensions.
-- **Abuse & Header Defense:** Per-IP/per-user sliding-window rate limiting (`429` + `Retry-After`), `Cache-Control: no-store` on `/chat/*` & `/ops/*`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, strict `CSP`, sanitized error handlers (zero stack traces leaked), and non-root Docker runtime (`UID 10001`).
-- **Anti-Hallucination Legal Grounding:** Empty or rejected retrieval evidence returns externalized Vietnamese legal disclaimers without invoking generative synthesis; upstream LLM outages fall back cleanly to verified extractive citations.
-
----
-
-## 11. Local Development, Quality Gates & Cloud Deployment
-
-### Local Setup & Automated Quality Gate
 ```bash
-# 1. Install exact locked environment
+# Full Backend CI Quality Gate (identical to .github/workflows/ci.yml)
 uv sync --locked
-
-# 2. Run the full Backend Quality Gate (identical to .github/workflows/ci.yml)
 uv lock --check
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src
 uv run traffic-law-qa dataops-audit
 uv run pytest --cov=traffic_law_qa --cov-fail-under=80
-
-# 3. Run Frontend Next.js Quality Gate
-cd frontend && npm ci && npm run test:integration && npm run build
 ```
 
-### Google Cloud Run Production Deployment (Terraform + Secret Manager)
-1. **Build & Verify Immutable Candidate Image:** Submit `infra/cloudbuild.yaml` to Cloud Build (runs `ruff`, `mypy`, `dataops-audit`, and `pytest --cov` before pushing to Artifact Registry).
-2. **Provision Secrets in Google Secret Manager:** Create `traffic-law-gemini-api-key`, `traffic-law-qdrant-api-key`, and `traffic-law-database-url`.
-3. **Configure & Apply Terraform (`infra/terraform/main.tf`):**
-   ```bash
-   cp infra/terraform/terraform.tfvars.example infra/terraform/terraform.tfvars
-   # Fill in project_id, image_digest (sha256:...), qdrant_url, google_client_id
-   cd infra/terraform
-   terraform init
-   terraform plan -out=tfplan
-   terraform apply tfplan
-   ```
+- **Security Hardening:** Zero hardcoded secrets, per-user SQL `(id, user_id)` BOLA enforcement (`404` on IDOR), strict Pydantic `extra="forbid"`, `16 KiB` body limit (`413`), raw PDF/image magic-byte verification, sliding-window rate limiting (`429` + `Retry-After`), strict CSP/HSTS/Frame headers, and non-root container execution (`UID 10001`) provisioned via `infra/terraform/main.tf` on Google Cloud Run.
 
 ---
 
-## 12. Architecture Decision Records (ADRs)
+## 12. Architecture Decision Records & Big Tech Paper Foundations
 
 - [ADR-0001: Hexagonal Ports-and-Adapters Modular Architecture](docs/decisions/0001-hexagonal-modular-architecture.md)
 - [ADR-0002: Cloud Inference, Hybrid RAG, Reranking, and Dual-Database Strategy](docs/decisions/0002-cloud-inference-rag-and-storage.md)
 - [ADR-0003: Literature-Driven RAG Accuracy & Tail-Latency Optimization](docs/decisions/0003-accuracy-and-latency-optimizations.md)
 - [ADR-0004: Big-Tech Grounded DataOps, MLOps Promotion Gate, and SRE/AIOps Observability](docs/decisions/0004-dataops-mlops-aiops-observability.md)
+- [ADR-0005: Conformal 4-Tier Inference Cascade, DBSF + HippoRAG-2 PPR, and Paired-Bootstrap MLOps](docs/decisions/0005-nextgen-inference-dbsf-ppr-and-conformal-mlops.md)
+
+**Key Research References Implemented or Supported:**
+- *PagedAttention / vLLM* (Kwon et al., SOSP 2023) · *RadixAttention / SGLang* (Zheng et al., NeurIPS 2024) · *EAGLE-3 Speculative Decoding* (Li et al., 2025)
+- *FrugalGPT* (Chen et al., Stanford, TMLR 2024) · *RouteLLM* (Ong et al., LMSYS/UC Berkeley, ICLR 2025) · *Adaptive-RAG* (Jeong et al., NAACL 2024) · *CRAG* (Yan et al., 2024)
+- *An Analysis of Fusion Functions for Hybrid Retrieval (DBSF / CC)* (Bruch et al., ACM TOIS 2023) · *HippoRAG 2* (Gutiérrez et al., ICML 2025) · *Matryoshka Representation Learning* (Kusupati et al., NeurIPS)
+- *Conformal Language Modeling / Split Conformal Prediction* (Quach et al., ICLR 2024; Angelopoulos & Bates, 2023) · *Stanford ARES* (Saad-Falcon et al., NAACL 2024) · *Google ML Test Score & TFDV* (Breck et al., MLSys)

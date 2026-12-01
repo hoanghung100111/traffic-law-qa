@@ -1,13 +1,13 @@
-"""LiteLLM text generation adapter enforcing bounded timeouts plus output checks."""
+"""LiteLLM text generation adapter supporting bounded completions plus SSE streams."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 
 from traffic_law_qa.domain.exceptions import ConfigurationError, DependencyUnavailableError
 
 
 class LiteLLMGenerationAdapter:
-    """Executes LLM completions via LiteLLM across Gemini, OpenAI, or compatible clouds."""
+    """Executes LLM completions or token streams via LiteLLM across cloud or vLLM."""
 
     def __init__(
         self,
@@ -46,3 +46,22 @@ class LiteLLMGenerationAdapter:
         if not isinstance(text, str) or not text.strip():
             raise DependencyUnavailableError("LiteLLM returned an empty completion")
         return text.strip()
+
+    def generate_stream(self, prompt: str) -> Iterator[str]:
+        """Stream completion token deltas lowering Time-To-First-Token."""
+        try:
+            stream = self._completion_fn(
+                model=self._model,
+                messages=[{"role": "user", "content": prompt}],
+                timeout=self._timeout,
+                max_tokens=self._max_tokens,
+                temperature=self._temperature,
+                num_retries=self._retries,
+                stream=True,
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta.content
+                if isinstance(delta, str) and delta:
+                    yield delta
+        except Exception as exc:  # noqa: BLE001
+            raise DependencyUnavailableError("LiteLLM streaming request failed") from exc

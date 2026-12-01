@@ -34,7 +34,7 @@ class SecuritySettings(BaseModel):
 
 
 class CacheSettings(BaseModel):
-    """Exact-query answer cache configuration."""
+    """Exact plus guarded semantic answer cache configuration."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     backend: Literal["redis", "memory", "disabled"] = "redis"
@@ -42,6 +42,8 @@ class CacheSettings(BaseModel):
     version: str = Field(default="v1", min_length=1, max_length=64)
     ttl_seconds: int = Field(default=86400, ge=1)
     socket_timeout_seconds: float = Field(default=0.25, gt=0.0, le=30.0)
+    semantic_enabled: bool = True
+    semantic_threshold: float = Field(default=0.93, ge=0.5, le=1.0)
 
 
 class DatabaseSettings(BaseModel):
@@ -107,6 +109,8 @@ class AgentWorkflowSettings(BaseModel):
     max_sub_questions: int = Field(default=4, ge=1, le=10)
     max_rewrites: int = Field(default=2, ge=0, le=5)
     top_k_per_question: int = Field(default=5, ge=1, le=20)
+    deterministic_decompose: bool = True
+    score_grader_threshold: float | None = Field(default=0.35, ge=0.0, le=2.0)
 
 
 class RerankingSettings(BaseModel):
@@ -162,6 +166,8 @@ class GraphExpansionSettings(BaseModel):
     max_expanded_chunks: int = Field(default=2, ge=0, le=10)
     attach_point_deduction_clauses: bool = True
     attach_split_siblings: bool = True
+    ppr_damping: float = Field(default=0.22, gt=0.0, lt=1.0)
+    ppr_iterations: int = Field(default=6, ge=1, le=20)
 
 
 class RerankGateSettings(BaseModel):
@@ -180,6 +186,8 @@ class RetrieverSettings(BaseModel):
     qdrant_api_key: str | None = None
     collection: str = Field(min_length=1)
     sparse_model: str = Field(min_length=1)
+    fusion_mode: Literal["dbsf", "rrf"] = "dbsf"
+    quantization: Literal["none", "int8", "binary"] = "none"
     source_gap: float = Field(ge=0.0, le=1.0)
     default_top_k: int = Field(default=5, ge=1, le=50)
     max_top_k: int = Field(default=50, ge=1, le=100)

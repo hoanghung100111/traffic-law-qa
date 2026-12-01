@@ -49,6 +49,10 @@ class SettingsLoader:
             classifier_raw["jev_timeout_seconds"] = float(self._env["JEV_TIMEOUT_SECONDS"])
         if self._env.get("JEV_MIN_CONFIDENCE"):
             classifier_raw["jev_min_confidence"] = float(self._env["JEV_MIN_CONFIDENCE"])
+        if "JEV_ESCALATION_ONLY" in self._env:
+            classifier_raw["jev_escalation_only"] = self._parse_bool(
+                self._env["JEV_ESCALATION_ONLY"]
+            )
         ops_file = self._configs_dir / "ops.toml"
         default_ops = self._root / "configs" / "ops.toml"
         ops_raw = self._read_toml(ops_file if ops_file.is_file() else default_ops)
@@ -104,6 +108,8 @@ class SettingsLoader:
             cache["version"] = self._env["CACHE_VERSION"]
         if "CACHE_TTL_SECONDS" in self._env:
             cache["ttl_seconds"] = int(self._env["CACHE_TTL_SECONDS"])
+        if "SEMANTIC_CACHE_ENABLED" in self._env:
+            cache["semantic_enabled"] = self._parse_bool(self._env["SEMANTIC_CACHE_ENABLED"])
 
         database = dict(app_raw["database"])
         if "DB_BACKEND" in self._env:
@@ -144,6 +150,10 @@ class SettingsLoader:
             retriever["collection"] = self._env["QDRANT_COLLECTION"]
         if self._env.get("SPARSE_MODEL_NAME"):
             retriever["sparse_model"] = self._env["SPARSE_MODEL_NAME"]
+        if self._env.get("QDRANT_FUSION_MODE"):
+            retriever["fusion_mode"] = self._env["QDRANT_FUSION_MODE"]
+        if self._env.get("QDRANT_QUANTIZATION"):
+            retriever["quantization"] = self._env["QDRANT_QUANTIZATION"]
 
         resolved_paths = {
             "web_dir": self._resolve_path(paths_cfg["web_dir"]),

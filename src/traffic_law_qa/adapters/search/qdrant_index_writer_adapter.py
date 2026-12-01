@@ -1,12 +1,22 @@
-"""Qdrant non-destructive index writer adapter refusing collection overwrites."""
+"""Qdrant non-destructive quantized index writer with atomic alias cutover."""
 
+import re
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal
 
 from qdrant_client.models import (
+    BinaryQuantization,
+    BinaryQuantizationConfig,
+    CreateAlias,
+    CreateAliasOperation,
+    DeleteAlias,
+    DeleteAliasOperation,
     Distance,
     Modifier,
     PointStruct,
+    ScalarQuantization,
+    ScalarQuantizationConfig,
+    ScalarType,
     SparseIndexParams,
     SparseVector,
     SparseVectorParams,
@@ -16,31 +26,67 @@ from qdrant_client.models import (
 from traffic_law_qa.domain.entities import IndexRecord
 from traffic_law_qa.domain.exceptions import DependencyUnavailableError, ValidationError
 
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
 
 class QdrantIndexWriterAdapter:
-    """Creates a brand-new Qdrant collection before writing hybrid vector batches."""
+    """Creates immutable Qdrant collections with optional quantization plus alias swaps."""
 
-    def __init__(self, client: Any, collection: str) -> None:
+    def __init__(
+        self,
+        client: Any,
+        collection: str,
+        quantization: Literal["none", "int8", "binary"] = "none",
+    ) -> None:
         self._client = client
         self._collection = collection
+        self._quantization = quantization
+
+    @staticmethod
+    def build_versioned_collection_name(
+        base_collection: str,
+        embedding_model: str,
+        dimension: int,
+        corpus_sha256: str,
+    ) -> str:
+        """Build deterministic shadow collection name pinning model, dim, corpus hash."""
+        slug = _SLUG_RE.sub("_", embedding_model.lower()).strip("_")[-28:] or "model"
+        sha8 = corpus_sha256[:8] if corpus_sha256 else "unhashed"
+        return f"{base_collection}__{slug}__{dimension}d__{sha8}"
 
     def create_fresh_collection(self, dimension: int) -> None:
-        """Create collection with dense cosine plus IDF-weighted sparse vectors."""
+        """Create collection with dense cosine, optional RAM quantization, sparse IDF."""
         if self._client.collection_exists(self._collection):
             raise ValidationError(
                 f"Collection '{self._collection}' already exists; choose a new collection name"
             )
-        try:
-            self._client.create_collection(
-                collection_name=self._collection,
-                vectors_config={"dense": VectorParams(size=dimension, distance=Distance.COSINE)},
-                sparse_vectors_config={
-                    "sparse": SparseVectorParams(
-                        index=SparseIndexParams(on_disk=False),
-                        modifier=Modifier.IDF,
-                    )
-                },
+        quant_cfg: Any = None
+        if self._quantization == "int8":
+            quant_cfg = ScalarQuantization(
+                scalar=ScalarQuantizationConfig(
+                    type=ScalarType.INT8,
+                    quantile=0.99,
+                    always_ram=True,
+                )
             )
+        elif self._quantization == "binary":
+            quant_cfg = BinaryQuantization(binary=BinaryQuantizationConfig(always_ram=True))
+
+        create_kwargs: dict[str, Any] = {
+            "collection_name": self._collection,
+            "vectors_config": {"dense": VectorParams(size=dimension, distance=Distance.COSINE)},
+            "sparse_vectors_config": {
+                "sparse": SparseVectorParams(
+                    index=SparseIndexParams(on_disk=False),
+                    modifier=Modifier.IDF,
+                )
+            },
+        }
+        if quant_cfg is not None:
+            create_kwargs["quantization_config"] = quant_cfg
+
+        try:
+            self._client.create_collection(**create_kwargs)
         except Exception as exc:  # noqa: BLE001
             raise DependencyUnavailableError("Failed creating Qdrant collection") from exc
 
@@ -64,3 +110,29 @@ class QdrantIndexWriterAdapter:
             self._client.upsert(collection_name=self._collection, points=points)
         except Exception as exc:  # noqa: BLE001
             raise DependencyUnavailableError("Failed upserting Qdrant batch") from exc
+
+    def switch_alias(
+        self,
+        alias_name: str,
+        target_collection: str | None = None,
+        previous_collection: str | None = None,
+    ) -> None:
+        """Atomically repoint a live Qdrant alias to a newly validated shadow collection."""
+        destination = target_collection or self._collection
+        if not alias_name.strip():
+            raise ValidationError("Alias name cannot be empty")
+        actions: list[Any] = []
+        if previous_collection:
+            actions.append(DeleteAliasOperation(delete_alias=DeleteAlias(alias_name=alias_name)))
+        actions.append(
+            CreateAliasOperation(
+                create_alias=CreateAlias(
+                    collection_name=destination,
+                    alias_name=alias_name,
+                )
+            )
+        )
+        try:
+            self._client.update_collection_aliases(change_aliases_operations=actions)
+        except Exception as exc:  # noqa: BLE001
+            raise DependencyUnavailableError("Failed switching Qdrant collection alias") from exc

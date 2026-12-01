@@ -30,8 +30,9 @@ complex_legal = [
 [keywords]
 out_of_scope = [
   "thời tiết",
-  "xăng",
-  "nấu",
+  "giá xăng",
+  "nấu phở",
+  "nấu ăn",
   "tỷ giá",
   "bóng đá",
   "tiếng anh",
@@ -39,24 +40,23 @@ out_of_scope = [
   "ăn uống",
   "chứng khoán",
   "tình yêu",
-  "sức khỏe",
   "covid",
-  "thuốc",
 ]
 complex_legal = [
   "tổng cộng",
   "cộng dồn",
   "đồng thời",
-  "vừa",
+  "nhiều lỗi",
+  "cùng lúc",
   "so sánh",
   "khác nhau",
-  "trách nhiệm",
-  "hình sự",
-  "dân sự",
+  "phân biệt",
+  "trách nhiệm hình sự",
+  "trách nhiệm dân sự",
   "điều kiện",
   "trường hợp nào",
   "nếu vừa",
-  "cả hai",
+  "cả hai lỗi",
 ]
 simple_legal = [
   "phạt bao nhiêu",

@@ -1,5 +1,7 @@
 collection = "traffic_law_vn"
 sparse_model = "Qdrant/bm25"
+fusion_mode = "dbsf"
+quantization = "none"
 source_gap = 0.05
 default_top_k = 5
 max_top_k = 50
@@ -20,6 +22,8 @@ enabled = true
 max_expanded_chunks = 2
 attach_point_deduction_clauses = true
 attach_split_siblings = true
+ppr_damping = 0.22
+ppr_iterations = 6
 
 [rerank_gate]
 fast_exit_enabled = true

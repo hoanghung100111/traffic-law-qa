@@ -43,7 +43,10 @@ class LegalQueryAnalyzer:
             reverse=True,
         )
         self._vehicles = {
-            v_type: tuple(w.lower() for w in words) for v_type, words in vehicle_keywords.items()
+            v_type: tuple(
+                re.compile(rf"(?<!\w){re.escape(w.lower())}(?!\w)", re.UNICODE) for w in words
+            )
+            for v_type, words in vehicle_keywords.items()
         }
         self._vehicle_articles = {
             v_type: tuple(arts) for v_type, arts in vehicle_decree_articles.items()
@@ -74,8 +77,8 @@ class LegalQueryAnalyzer:
 
         detected_vehicles = [
             v_type
-            for v_type, keywords in self._vehicles.items()
-            if any(word in lowered for word in keywords)
+            for v_type, patterns in self._vehicles.items()
+            if any(pat.search(lowered) for pat in patterns)
         ]
         if "xe máy chuyên dùng" in lowered:
             vehicle_type: str | None = "xe_may_chuyen_dung"
