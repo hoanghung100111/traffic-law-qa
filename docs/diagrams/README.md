@@ -1,27 +1,28 @@
-# Architecture Diagrams (`docs/diagrams/`)
+# Architecture Diagrams & Reproducible Benchmark Charts
 
-This repository maintains two complementary diagram sets:
-
-1. **Diagram-as-Code (`docs/diagrams/d2/*.d2`) — Primary Source of Truth (D2):**
-   - [`01-system-context.d2`](d2/01-system-context.d2): C4 System Context separating implemented cloud services from optional self-hosted GPU serving.
-   - [`02-hexagonal-architecture.d2`](d2/02-hexagonal-architecture.d2): Strict Hexagonal Ports & Adapters dependency boundaries verified by AST + DFS cycle checks.
-   - [`03-true-streaming-sequence.d2`](d2/03-true-streaming-sequence.d2): End-to-end unbuffered SSE streaming sequence (`Browser ↔ Next.js BFF ↔ FastAPI ↔ LiteLLM`) with upstream cancellation.
-   - [`04-retrieval-and-ppr-pipeline.d2`](d2/04-retrieval-and-ppr-pipeline.d2): Hybrid DBSF retrieval, Structural Booster, selective direct lookup / HippoRAG-2 PPR, and verbatim context budgeting.
-   - [`05-cloud-run-deployment.d2`](d2/05-cloud-run-deployment.d2): Google Cloud Run v2 + Direct VPC Egress + Memorystore Redis + Secret Manager topology (`infra/terraform/main.tf`).
-
-2. **Pre-Rendered Editorial SVGs (`docs/diagrams/*.svg`):**
-   - [`hexagonal-architecture.svg`](hexagonal-architecture.svg)
-   - [`adaptive-inference-cascade.svg`](adaptive-inference-cascade.svg)
-   - [`mlops-retrieval-flywheel.svg`](mlops-retrieval-flywheel.svg)
-
-### Rendering D2 Sources to SVG
-
-Install [`d2`](https://github.com/terrastruct/d2) and render all `.d2` sources with light/dark GitHub compatibility:
+All 11 SVGs in this directory are generated deterministically from [scripts/generate_diagrams_and_charts.py](../../scripts/generate_diagrams_and_charts.py) and checked-in JSON artifacts under `benchmarks/`.
 
 ```bash
-for f in docs/diagrams/d2/*.d2; do
-  d2 --theme=0 --dark-theme=200 "$f" "${f%.d2}.svg"
-done
+uv run python scripts/generate_diagrams_and_charts.py
 ```
 
-*(Note: `d2` CLI was not installed on the local Windows workstation during this review pass, so `.d2` sources are verified syntactically and ready for rendering in CI or any machine with `d2` installed.)*
+## Architecture Diagrams (8)
+
+| Diagram | Focus | File |
+|---|---|---|
+| **01. System Overview** | End-to-end C4 boundaries & Hexagonal monolith | [01-system-overview.svg](01-system-overview.svg) |
+| **02. Adaptive Inference Cascade** | OOS / EASY / MEDIUM / HARD + Adaptive Thinking | [02-adaptive-inference-cascade.svg](02-adaptive-inference-cascade.svg) |
+| **03. Data Ingestion & Retrieval** | Offline DataOps vs Online Hybrid DBSF + PPR | [03-data-ingestion-and-retrieval.svg](03-data-ingestion-and-retrieval.svg) |
+| **04. Latency Optimization** | Before vs After (Streaming, Async I/O, Singleflight) | [04-latency-optimization.svg](04-latency-optimization.svg) |
+| **05. Streaming Singleflight** | Lossless monotonic-seq fan-out & slow-consumer isolation | [05-streaming-singleflight.svg](05-streaming-singleflight.svg) |
+| **06. Cloud Infrastructure** | Stateless Cloud Run + Direct VPC Redis + Managed APIs | [06-cloud-infrastructure.svg](06-cloud-infrastructure.svg) |
+| **07. Cost Optimization** | 5-layer FinOps funnel (`Cost per Correct Answer`) | [07-cost-optimization.svg](07-cost-optimization.svg) |
+| **08. DataOps & MLOps** | Audit → Shadow Index → Promotion Gate → Rollback | [08-dataops-mlops-reliability.svg](08-dataops-mlops-reliability.svg) |
+
+## Reproducible Benchmark Charts (3)
+
+| Chart | Data Source | File |
+|---|---|---|
+| **Retrieval Quality Ablation** | Real `837`-chunk corpus (`data/eval_test_cases.json`) | [chart-retrieval-ablation.svg](chart-retrieval-ablation.svg) |
+| **Streaming TTFT & 100-Way Concurrency** | `baseline_metrics.json`, `optimized_metrics.json`, `v3_managed_api_benchmark.json` | [chart-streaming-and-stampede.svg](chart-streaming-and-stampede.svg) |
+| **Managed LLM API Monthly Cost** | `v3_managed_api_benchmark.json` + `domain/model_registry.py` | [chart-finops-monthly-cost.svg](chart-finops-monthly-cost.svg) |

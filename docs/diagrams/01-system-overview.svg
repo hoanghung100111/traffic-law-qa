@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 440" width="980" height="440" role="img" aria-label="01. System Overview &amp; Hexagonal Boundaries">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="978" height="438" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">01. System Overview &amp; Hexagonal Boundaries</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">Stateless Modular Monolith (Next.js BFF + FastAPI Async SSE + Managed LLM APIs)</text>
+<line x1="28" y1="68" x2="952" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="95" width="165" height="95" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="40" y="117" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">User Browser</text>
+<text x="40" y="135" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Vietnamese Legal UI</text>
+<text x="40" y="151" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Stop / Citations</text>
+<text x="40" y="167" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">ReadableStream SSE</text>
+<rect x="105" y="103" width="80" height="18" rx="9" fill="#ffffff" stroke="#2563eb" stroke-width="1"/>
+<text x="145.0" y="115.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#1e3a8a">Implemented</text>
+<rect x="235" y="95" width="195" height="95" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="247" y="117" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">Next.js 16 BFF</text>
+<text x="247" y="135" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">/api/query/stream proxy</text>
+<text x="247" y="151" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">OAuth2 + Idempotency</text>
+<text x="247" y="167" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">UTF-8 safe decoder</text>
+<rect x="342" y="103" width="80" height="18" rx="9" fill="#ffffff" stroke="#2563eb" stroke-width="1"/>
+<text x="382.0" y="115.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#1e3a8a">Implemented</text>
+<rect x="475" y="85" width="240" height="120" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>
+<text x="487" y="107" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#312e81">FastAPI Unified Monolith</text>
+<text x="487" y="125" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Hexagonal Domain/Ports/App</text>
+<text x="487" y="141" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Native asyncio SSE (0 threads)</text>
+<text x="487" y="157" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Admission Sem + Pre-Flush Verifier</text>
+<text x="487" y="173" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">AsyncStreamingSingleflight</text>
+<rect x="627" y="93" width="80" height="18" rx="9" fill="#ffffff" stroke="#4f46e5" stroke-width="1"/>
+<text x="667.0" y="105.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#312e81">Implemented</text>
+<rect x="760" y="85" width="192" height="120" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+<text x="772" y="107" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#78350f">Managed LLM APIs</text>
+<text x="772" y="125" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">DeepSeek V4.1 Flash</text>
+<text x="772" y="141" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">  (Adaptive Thinking)</text>
+<text x="772" y="157" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Qwen3.8 Flash fallback</text>
+<text x="772" y="173" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">api_base=None isolated</text>
+<rect x="870" y="93" width="74" height="18" rx="9" fill="#ffffff" stroke="#d97706" stroke-width="1"/>
+<text x="907.0" y="105.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#78350f">Configured</text>
+<rect x="235" y="260" width="210" height="105" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="247" y="282" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#134e4a">Redis (L2 Cache &amp; Quota)</text>
+<text x="247" y="300" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Exact cache (corpus SHA256)</text>
+<text x="247" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Sliding-window rate limit</text>
+<text x="247" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Direct VPC Egress</text>
+<rect x="363" y="268" width="74" height="18" rx="9" fill="#ffffff" stroke="#0d9488" stroke-width="1"/>
+<text x="400.0" y="280.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#134e4a">Configured</text>
+<rect x="475" y="260" width="225" height="105" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+<text x="487" y="282" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#134e4a">Qdrant + In-Mem PPR</text>
+<text x="487" y="300" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">837 chunks (Law 35/36, NĐ168)</text>
+<text x="487" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Hybrid Dense + BM25 (DBSF)</text>
+<text x="487" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">313 cross-refs in RAM (&lt;2MB)</text>
+<rect x="612" y="268" width="80" height="18" rx="9" fill="#ffffff" stroke="#0d9488" stroke-width="1"/>
+<text x="652.0" y="280.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#134e4a">Implemented</text>
+<rect x="730" y="260" width="222" height="105" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="742" y="282" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">PostgreSQL / SQLite</text>
+<text x="742" y="300" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">BoundedPostgresPool (max=10)</text>
+<text x="742" y="316" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">BOLA (id, user_id) scoping</text>
+<text x="742" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Idempotency-Key dedup</text>
+<rect x="864" y="268" width="80" height="18" rx="9" fill="#ffffff" stroke="#059669" stroke-width="1"/>
+<text x="904.0" y="280.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="9.5" font-weight="600" fill="#064e3b">Implemented</text>
+<line x1="193" y1="142" x2="235" y2="142" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<text x="214.0" y="136.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb">HTTPS</text>
+<line x1="430" y1="142" x2="475" y2="142" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<text x="452.5" y="136.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#2563eb">SSE</text>
+<line x1="715" y1="142" x2="760" y2="142" stroke="#d97706" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arr-amber)"/>
+<text x="737.5" y="136.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#d97706">acompletion</text>
+<line x1="535" y1="205" x2="340" y2="260" stroke="#475569" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+<text x="437.5" y="226.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Cache/RL</text>
+<line x1="590" y1="205" x2="590" y2="260" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+<text x="590.0" y="226.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Hybrid Search</text>
+<line x1="655" y1="205" x2="830" y2="260" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+<text x="742.5" y="226.5" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Chat History</text>
+<line x1="28" y1="408" x2="952" y2="408" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="424" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">Solid border = Implemented &amp; Locally Tested | Dashed border = Cloud Configured Only | Zero third-party imports in domain/ &amp; application/</text>
+</svg>

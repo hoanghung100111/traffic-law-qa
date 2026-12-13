@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 420" width="980" height="420" role="img" aria-label="03. Offline Data Ingestion vs Online Hybrid Retrieval">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="978" height="418" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">03. Offline Data Ingestion vs Online Hybrid Retrieval</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">Real 837-chunk corpus (Law 35/36/2024 &amp; Decree 168/2024): Recall@5 improved from 47.73% to 88.64%</text>
+<line x1="28" y1="68" x2="952" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="92" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#475569">OFFLINE INDEXING &amp; DATAOPS</text>
+<rect x="28" y="102" width="165" height="76" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="40" y="124" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">PDF / OCR</text>
+<text x="40" y="142" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Baidu Unlimited-OCR</text>
+<text x="40" y="158" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Legal Markdown parse</text>
+<rect x="225" y="102" width="185" height="76" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+<text x="237" y="124" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#134e4a">Structure Chunking</text>
+<text x="237" y="142" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Chương→Điều→Khoản→Điểm</text>
+<text x="237" y="158" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Fine/Point/Date metadata</text>
+<rect x="442" y="102" width="185" height="76" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="454" y="124" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">DataOps Audit</text>
+<text x="454" y="142" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">837 chunks, 313 refs</text>
+<text x="454" y="158" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">0 unresolved links</text>
+<rect x="659" y="102" width="293" height="76" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+<text x="671" y="124" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#134e4a">Qdrant Shadow Collection + Graph</text>
+<text x="671" y="142" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Dense (Vietnamese_Embedding) + BM25</text>
+<text x="671" y="158" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Weighted adjacency list built in RAM</text>
+<line x1="193" y1="140" x2="225" y2="140" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+<line x1="410" y1="140" x2="442" y2="140" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+<line x1="627" y1="140" x2="659" y2="140" stroke="#475569" stroke-width="1.6" marker-end="url(#arr)"/>
+<text x="28" y="222" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#2563eb">ONLINE RETRIEVAL PIPELINE</text>
+<rect x="28" y="232" width="170" height="92" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="40" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">Hybrid Search</text>
+<text x="40" y="272" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Dense + BM25 parallel</text>
+<text x="40" y="288" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">DBSF score fusion</text>
+<text x="40" y="304" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">SourceRouter prefilter</text>
+<rect x="230" y="232" width="180" height="92" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>
+<text x="242" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#312e81">Structural Booster</text>
+<text x="242" y="272" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Exact Điều/Khoản match</text>
+<text x="242" y="288" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Vehicle &amp; penalty boost</text>
+<text x="242" y="304" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Score-gated rerank</text>
+<rect x="442" y="232" width="215" height="92" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+<text x="454" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#134e4a">Sibling / In-Mem PPR</text>
+<text x="454" y="272" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Direct parent/sibling first</text>
+<text x="454" y="288" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">PPR only for multi-hop</text>
+<text x="454" y="304" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">313 refs in RAM (&lt;1 ms)</text>
+<rect x="689" y="232" width="263" height="92" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="701" y="254" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">Budgeted Evidence Context</text>
+<text x="701" y="272" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Deduplicated chunks</text>
+<text x="701" y="288" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Max 2,400 input tokens</text>
+<text x="701" y="304" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Static prefix at byte 0</text>
+<line x1="198" y1="278" x2="230" y2="278" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<line x1="410" y1="278" x2="442" y2="278" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<line x1="657" y1="278" x2="689" y2="278" stroke="#059669" stroke-width="1.6" marker-end="url(#arr-green)"/>
+<line x1="800" y1="178" x2="550" y2="232" stroke="#475569" stroke-width="1.6" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+<text x="723.0" y="199.0" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="600" fill="#475569">Atomic Alias</text>
+<line x1="28" y1="388" x2="952" y2="388" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="404" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">Measured on real 837-chunk corpus (22 golden cases): Recall@5 47.73% -&gt; 88.64% (+40.91 pts), Grounding 73.86% -&gt; 97.73% (+23.87 pts).</text>
+</svg>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 400" width="980" height="400" role="img" aria-label="04. Latency &amp; Concurrency Optimization (Before vs After)">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="978" height="398" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">04. Latency &amp; Concurrency Optimization (Before vs After)</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">Eliminating buffered SSE, thread-per-stream exhaustion, and duplicate cold-miss LLM bursts</text>
+<line x1="28" y1="68" x2="952" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="88" width="442" height="255" rx="8" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+<text x="40" y="110" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#881337">BEFORE (Legacy Bottlenecks)</text>
+<rect x="46" y="124" width="406" height="46" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="58" y="146" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Buffered SSE (list() + response.json())</text>
+<text x="58" y="164" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">TTFT = 742.76 ms (99.99% of total time)</text>
+<rect x="46" y="180" width="406" height="46" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="58" y="202" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Thread-Per-Stream HTTP Router</text>
+<text x="58" y="220" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">100 concurrent SSE streams = 100 OS threads</text>
+<rect x="46" y="236" width="406" height="46" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="58" y="258" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Cold-Miss Stampede &amp; Post-Stream Verify</text>
+<text x="58" y="276" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">100 identical requests = 100 duplicate LLM calls</text>
+<rect x="46" y="292" width="406" height="40" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+<text x="58" y="314" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">Unbounded Queue / Silent Delta Eviction</text>
+<text x="58" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Slow consumers silently dropped legal tokens</text>
+<rect x="510" y="88" width="442" height="255" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="522" y="110" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">AFTER (Production V3 Architecture)</text>
+<rect x="528" y="124" width="406" height="46" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="540" y="146" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">True Async SSE + Pre-Flush Legal Verifier</text>
+<text x="540" y="164" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">TTFT 41.59 ms unguarded / 319.9 ms verified; 0 leaked fines</text>
+<rect x="528" y="180" width="406" height="46" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="540" y="202" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">Native asyncio + litellm.acompletion()</text>
+<text x="540" y="220" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">0 per-stream HTTP threads (302 streams/s @ 100 conc)</text>
+<rect x="528" y="236" width="406" height="46" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="540" y="258" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">Lossless AsyncStreamingSingleflight</text>
+<text x="540" y="276" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">100 identical streams -&gt; 1 LLM call (-99% cost)</text>
+<rect x="528" y="292" width="406" height="40" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="540" y="314" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">Monotonic seq + Controlled Overflow</text>
+<text x="540" y="332" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">600-event replay 100% lossless; slow_consumer_overflow</text>
+<line x1="470" y1="215" x2="510" y2="215" stroke="#059669" stroke-width="1.6" marker-end="url(#arr-green)"/>
+<line x1="28" y1="368" x2="952" y2="368" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="384" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">Local Mock Benchmark (Python 3.11.9, Windows, deterministic 210-240 ms decode). Not claimed as live Cloud API RTT.</text>
+</svg>

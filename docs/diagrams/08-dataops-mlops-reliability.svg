@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 390" width="980" height="390" role="img" aria-label="08. DataOps, MLOps Promotion Gate &amp; Safe Rollback">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="978" height="388" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">08. DataOps, MLOps Promotion Gate &amp; Safe Rollback</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">Zero-downtime legal corpus &amp; model upgrades with automated architecture and accuracy invariants</text>
+<line x1="28" y1="68" x2="952" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="28" y="115" width="166" height="130" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+<text x="40" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#064e3b">1. DataOps Audit</text>
+<text x="40" y="155" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">837 chunks verified</text>
+<text x="40" y="171" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">0 broken cross-refs</text>
+<text x="40" y="187" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Build-time Docker gate</text>
+<line x1="194" y1="180" x2="214" y2="180" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<rect x="214" y="115" width="166" height="130" rx="8" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.5"/>
+<text x="226" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#134e4a">2. Shadow Index</text>
+<text x="226" y="155" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Versioned Qdrant</text>
+<text x="226" y="171" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">collection + SHA256</text>
+<text x="226" y="187" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">cache namespace</text>
+<line x1="380" y1="180" x2="400" y2="180" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<rect x="400" y="115" width="166" height="130" rx="8" fill="#eef2ff" stroke="#4f46e5" stroke-width="1.5"/>
+<text x="412" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#312e81">3. MLOps Gate</text>
+<text x="412" y="155" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Recall@5 &amp; Grounding</text>
+<text x="412" y="171" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">0% hard-neg false hit</text>
+<text x="412" y="187" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">83 pytest &gt;=80% cov</text>
+<line x1="566" y1="180" x2="586" y2="180" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<rect x="586" y="115" width="166" height="130" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="598" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#1e3a8a">4. Alias Switch</text>
+<text x="598" y="155" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Atomic Qdrant swap</text>
+<text x="598" y="171" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Canary Cloud Run</text>
+<text x="598" y="187" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">/ready probe check</text>
+<line x1="752" y1="180" x2="772" y2="180" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+<rect x="772" y="115" width="166" height="130" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+<text x="784" y="137" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#78350f">5. SRE &amp; Rollback</text>
+<text x="784" y="155" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Prometheus /metrics</text>
+<text x="784" y="171" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">CircuitBreaker failover</text>
+<text x="784" y="187" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#334155">Instant rev rollback</text>
+<path d="M 855 245 L 855 295 L 483 295 L 483 245" fill="none" stroke="#e11d48" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arr)"/>
+<text x="669" y="287" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="600" fill="#e11d48">Automated Gate Rejection / Instant Revision Rollback</text>
+<line x1="28" y1="358" x2="952" y2="358" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="374" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">DataOps audit, Hexagonal AST/DFS tests, and MLOps gate run in GitHub Actions CI on every PR.</text>
+</svg>

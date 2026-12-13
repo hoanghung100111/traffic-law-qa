@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 440" width="880" height="440" role="img" aria-label="Managed LLM API Monthly Cost Comparison (FinOps Cost Model)">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="878" height="438" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">Managed LLM API Monthly Cost Comparison (FinOps Cost Model)</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">100,000 queries/month | 30% LLM routing ratio (30,000 calls) | 1,800 input / 350 output tokens per call</text>
+<line x1="28" y1="68" x2="852" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<text x="248" y="108" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">Qwen3.7 Flash</text>
+<rect x="260" y="92" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="92" width="11.9" height="22" rx="4" fill="#059669" opacity="0.35"/>
+<rect x="260" y="92" width="11.1" height="22" rx="4" fill="#059669"/>
+<text x="279.9" y="107.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$2.78 cached / $2.99 raw</text>
+<text x="248" y="146" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">GPT-6 Luna</text>
+<rect x="260" y="130" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="130" width="42.5" height="22" rx="4" fill="#64748b" opacity="0.35"/>
+<rect x="260" y="130" width="38.5" height="22" rx="4" fill="#64748b"/>
+<text x="310.5" y="145.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$9.64 cached / $10.65 raw</text>
+<text x="248" y="184" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">Qwen3.8 Flash</text>
+<rect x="260" y="168" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="168" width="52.1" height="22" rx="4" fill="#64748b" opacity="0.35"/>
+<rect x="260" y="168" width="46.0" height="22" rx="4" fill="#64748b"/>
+<text x="320.1" y="183.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$11.52 cached / $13.04 raw</text>
+<text x="248" y="222" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">DeepSeek V4.1 Flash (off-peak)</text>
+<rect x="260" y="206" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="206" width="57.5" height="22" rx="4" fill="#059669" opacity="0.35"/>
+<rect x="260" y="206" width="51.4" height="22" rx="4" fill="#059669"/>
+<text x="325.5" y="221.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$12.88 cached / $14.40 raw</text>
+<text x="248" y="260" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">DeepSeek V4.1 Flash (peak)</text>
+<rect x="260" y="244" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="244" width="115.0" height="22" rx="4" fill="#059669" opacity="0.35"/>
+<rect x="260" y="244" width="102.9" height="22" rx="4" fill="#059669"/>
+<text x="383.0" y="259.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$25.76 cached / $28.80 raw</text>
+<text x="248" y="298" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">Gemini 2.5/3.1 Flash-Lite</text>
+<rect x="260" y="282" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="282" width="38.3" height="22" rx="4" fill="#64748b" opacity="0.35"/>
+<rect x="260" y="282" width="34.3" height="22" rx="4" fill="#64748b"/>
+<text x="306.3" y="297.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$8.59 cached / $9.60 raw</text>
+<text x="248" y="336" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">GPT-6.1 Terra (escalation)</text>
+<rect x="260" y="320" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="320" width="425.3" height="22" rx="4" fill="#d97706" opacity="0.35"/>
+<rect x="260" y="320" width="384.9" height="22" rx="4" fill="#d97706"/>
+<text x="693.3" y="335.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$96.38 cached / $106.50 raw</text>
+<text x="248" y="374" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">Qwen4-Max (escalation)</text>
+<rect x="260" y="358" width="460" height="22" rx="4" fill="#f1f5f9"/>
+<rect x="260" y="358" width="460.0" height="22" rx="4" fill="#d97706" opacity="0.35"/>
+<rect x="260" y="358" width="411.5" height="22" rx="4" fill="#d97706"/>
+<text x="728.0" y="373.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11" font-weight="700" fill="#0f172a">$103.05 cached / $115.20 raw</text>
+<line x1="28" y1="408" x2="852" y2="408" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="424" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">Source: benchmarks/v3_managed_api_benchmark.json &amp; domain/model_registry.py (pricing verified 2026-12-13). Excludes reasoning tokens &amp; cloud infra.</text>
+</svg>

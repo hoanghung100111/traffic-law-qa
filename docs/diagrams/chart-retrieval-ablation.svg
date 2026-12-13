@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 310" width="860" height="310" role="img" aria-label="Retrieval Quality Ablation — Real 837-Chunk Vietnamese Legal Corpus">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="858" height="308" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">Retrieval Quality Ablation — Real 837-Chunk Vietnamese Legal Corpus</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">22 golden legal cases (Law 35/2024, Law 36/2024, Decree 168/2024) | Scope: Evidence Retrieval (Not LLM Accuracy)</text>
+<line x1="28" y1="68" x2="832" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<text x="308" y="118" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#1e293b">Recall@5 — Baseline (Dense Only)</text>
+<rect x="320" y="100" width="450" height="26" rx="5" fill="#f1f5f9"/>
+<rect x="320" y="100" width="214.8" height="26" rx="5" fill="#94a3b8"/>
+<text x="542.8" y="118" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#0f172a">47.73%</text>
+<text x="308" y="162" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#1e293b">Recall@5 — Optimized (DBSF + Booster + PPR)</text>
+<rect x="320" y="144" width="450" height="26" rx="5" fill="#f1f5f9"/>
+<rect x="320" y="144" width="398.9" height="26" rx="5" fill="#2563eb"/>
+<text x="726.9" y="162" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#0f172a">88.64%</text>
+<text x="308" y="206" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#1e293b">Grounding — Baseline (Dense Only)</text>
+<rect x="320" y="188" width="450" height="26" rx="5" fill="#f1f5f9"/>
+<rect x="320" y="188" width="332.4" height="26" rx="5" fill="#94a3b8"/>
+<text x="660.4" y="206" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#0f172a">73.86%</text>
+<text x="308" y="250" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#1e293b">Grounding — Optimized (DBSF + Booster + PPR)</text>
+<rect x="320" y="232" width="450" height="26" rx="5" fill="#f1f5f9"/>
+<rect x="320" y="232" width="439.8" height="26" rx="5" fill="#059669"/>
+<text x="767.8" y="250" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#0f172a">97.73%</text>
+<line x1="28" y1="278" x2="832" y2="278" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="294" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">Source: data/eval_test_cases.json + real 837-chunk corpus | Status: Real Corpus Validated | +40.91 pts Recall@5, +23.87 pts Grounding</text>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 350" width="880" height="350" role="img" aria-label="Streaming TTFT &amp; 100-Way Concurrency (Local Mock Benchmarks)">
+<defs>
+  <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+  </marker>
+  <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+  </marker>
+  <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+  </marker>
+  <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+  </marker>
+</defs>
+<rect x="1" y="1" width="878" height="348" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">Streaming TTFT &amp; 100-Way Concurrency (Local Mock Benchmarks)</text>
+<text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">Python 3.11.9 (Windows) | Deterministic 210-240 ms async decode | Identical vs Distinct workloads separated</text>
+<line x1="28" y1="68" x2="852" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<text x="303" y="112" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">Buffered SSE TTFT (Before)</text>
+<rect x="315" y="95" width="380" height="24" rx="5" fill="#f1f5f9"/>
+<rect x="315" y="95" width="352.8" height="24" rx="5" fill="#e11d48"/>
+<text x="675.8" y="111.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">742.8 ms</text>
+<text x="303" y="156" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">True Unbuffered SSE TTFT (After)</text>
+<rect x="315" y="139" width="380" height="24" rx="5" fill="#f1f5f9"/>
+<rect x="315" y="139" width="19.8" height="24" rx="5" fill="#059669"/>
+<text x="342.8" y="155.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">41.6 ms (-94.4%)</text>
+<text x="303" y="200" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">Pre-Flush Verified TTFT (Single-Sentence)</text>
+<rect x="315" y="183" width="380" height="24" rx="5" fill="#f1f5f9"/>
+<rect x="315" y="183" width="152.0" height="24" rx="5" fill="#2563eb"/>
+<text x="475.0" y="199.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">319.9 ms (0 leaked fines)</text>
+<text x="303" y="244" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">100 Distinct Independent SSE Streams</text>
+<rect x="315" y="227" width="380" height="24" rx="5" fill="#f1f5f9"/>
+<rect x="315" y="227" width="380.0" height="24" rx="5" fill="#64748b"/>
+<text x="703.0" y="243.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">100 LLM calls (302.1/s)</text>
+<text x="303" y="288" text-anchor="end" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">100 Identical Cold SSE Streams (Singleflight)</text>
+<rect x="315" y="271" width="380" height="24" rx="5" fill="#f1f5f9"/>
+<rect x="315" y="271" width="6.0" height="24" rx="5" fill="#0d9488"/>
+<text x="329.0" y="287.5" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#0f172a">1 LLM call (-99.0%)</text>
+<line x1="28" y1="318" x2="852" y2="318" stroke="#e2e8f0" stroke-width="1"/>
+<text x="28" y="334" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" fill="#64748b">Sources: baseline_metrics.json, optimized_metrics.json, v3_managed_api_benchmark.json (commit aca93c0) | Status: Mock Benchmark</text>
+</svg>
