@@ -26,6 +26,22 @@ class _GraphState(TypedDict):
     citations: tuple[str, ...]
 
 
+def _initial_state(query: str) -> _GraphState:
+    cleaned = query.strip()
+    if not cleaned:
+        raise ValidationError("Query cannot be empty")
+    return {
+        "query": cleaned,
+        "sub_questions": [],
+        "retrieved_chunks": {},
+        "relevant_chunks": {},
+        "needs_rewrite": [],
+        "rewrite_counts": {},
+        "answer": "",
+        "citations": (),
+    }
+
+
 class LangGraphAgentAdapter:
     """Executes parallel retrieval with deterministic split, score grading, streaming."""
 
@@ -61,22 +77,10 @@ class LangGraphAgentAdapter:
 
     def answer_complex_query(self, query: str) -> Answer:
         """Invoke compiled LangGraph state machine returning a grounded Answer."""
-        cleaned = query.strip()
-        if not cleaned:
-            raise ValidationError("Query cannot be empty")
-        initial: _GraphState = {
-            "query": cleaned,
-            "sub_questions": [],
-            "retrieved_chunks": {},
-            "relevant_chunks": {},
-            "needs_rewrite": [],
-            "rewrite_counts": {},
-            "answer": "",
-            "citations": (),
-        }
+        initial = _initial_state(query)
         final: _GraphState = self._compiled.invoke(initial)
         return Answer(
-            query=cleaned,
+            query=initial["query"],
             answer=final["answer"],
             query_class=QueryClass.COMPLEX_LEGAL,
             citations=tuple(final["citations"]),
@@ -87,19 +91,7 @@ class LangGraphAgentAdapter:
         query: str,
     ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], Iterator[str]]:
         """Resolve evidence synchronously then return verified citations plus live token stream."""
-        cleaned = query.strip()
-        if not cleaned:
-            raise ValidationError("Query cannot be empty")
-        state: _GraphState = {
-            "query": cleaned,
-            "sub_questions": [],
-            "retrieved_chunks": {},
-            "relevant_chunks": {},
-            "needs_rewrite": [],
-            "rewrite_counts": {},
-            "answer": "",
-            "citations": (),
-        }
+        state = _initial_state(query)
         state = self._node_decompose(state)
         while True:
             state = self._node_retrieve(state)
@@ -122,7 +114,7 @@ class LangGraphAgentAdapter:
         prompt = LegalAnswerVerifier.build_prefix_cached_prompt(
             self._prompts["synthesizer"],
             context,
-            cleaned,
+            state["query"],
         )
         return citations, flat, self._model.generate_stream(prompt)
 

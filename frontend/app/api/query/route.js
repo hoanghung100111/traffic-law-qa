@@ -1,23 +1,7 @@
 import { NextResponse } from 'next/server';
+import { readLimitedBody } from './read-limited-body.js';
 
-const MAX_BODY_BYTES = 16_384;
 const MAX_QUERY_LENGTH = 2_000;
-
-async function readLimitedBody(request) {
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let size = 0;
-  let body = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) { await reader.cancel(); throw new RangeError('too large'); }
-    body += decoder.decode(value, { stream: true });
-  }
-  return JSON.parse(body + decoder.decode());
-}
 
 export async function POST(request) {
   const origin = request.headers.get('origin');
