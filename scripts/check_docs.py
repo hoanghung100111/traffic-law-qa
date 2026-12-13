@@ -31,7 +31,12 @@ def validate_docs() -> list[str]:
             continue
         for raw_target in MD_LINK_RE.findall(text):
             target = raw_target.strip()
-            if not target or target.startswith(("http://", "https://", "mailto:", "#", "file://")):
+            if target.startswith("file://") or re.match(r"^[A-Za-z]:[/\\]", target):
+                errors.append(
+                    f"{md_path.relative_to(ROOT)}: machine-local absolute path '{raw_target}'"
+                )
+                continue
+            if not target or target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             path_part = target.split("#", 1)[0].split("?", 1)[0]
             if not path_part:

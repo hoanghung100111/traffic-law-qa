@@ -33,6 +33,6 @@ Traffic Law QA defaults to a **stateless modular monolith on Google Cloud Run** 
 
 ## 3. Container & Terraform Hardening
 
-- **Multi-stage [Dockerfile](file:///d:/traffic-law-qa/Dockerfile):** Installs locked `uv.lock` runtime dependencies without dev extras, bundles the verified `data/*.jsonl` corpus (excluded from `.dockerignore` overrides), runs `uv run traffic-law-qa dataops-audit` at **image build time**, and executes as a non-root user.
-- **Terraform ([infra/terraform/main.tf](file:///d:/traffic-law-qa/infra/terraform/main.tf)):** Configures Cloud Run v2 `max_instance_request_concurrency`, Direct VPC Egress (`PRIVATE_RANGES_ONLY`) to Memorystore Redis, least-privilege IAM runtime service account, Secret Manager injection, and `/ready` startup/readiness probes.
+- **Multi-stage [Dockerfile](../Dockerfile):** Installs locked `uv.lock` runtime dependencies without dev extras, bundles the verified `data/*.jsonl` corpus (excluded from `.dockerignore` overrides), runs `uv run traffic-law-qa dataops-audit` at **image build time**, and executes as a non-root user.
+- **Terraform ([infra/terraform/main.tf](../infra/terraform/main.tf)):** Configures Cloud Run v2 `max_instance_request_concurrency`, Direct VPC Egress (`PRIVATE_RANGES_ONLY`) to Memorystore Redis, least-privilege IAM runtime service account, Secret Manager injection, and `/ready` startup/readiness probes.
 - **Never run `terraform apply` or provision paid cloud resources without explicit authorization.**

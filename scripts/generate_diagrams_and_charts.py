@@ -129,6 +129,18 @@ def _arrow(
     return "\n".join(out)
 
 
+def _callout_pill(right_x: int, y: int, text: str, theme: str = "safe") -> str:
+    fill, stroke, text_col = PALETTE[theme]
+    pw = max(140, len(text) * 6 + 24)
+    x = right_x - pw
+    return (
+        f'<rect x="{x}" y="{y}" width="{pw}" height="24" rx="12" '
+        f'fill="{fill}" stroke="{stroke}" stroke-width="1.2"/>\n'
+        f'<text x="{x + pw / 2}" y="{y + 16}" text-anchor="middle" font-family="{FONT}" '
+        f'font-size="10.5" font-weight="700" fill="{text_col}">{escape(text)}</text>'
+    )
+
+
 def _footer(width: int, height: int, text: str) -> str:
     y = height - 16
     return (
@@ -153,6 +165,7 @@ def build_01_system_overview() -> None:
         "01. System Overview & Hexagonal Boundaries",
         "Stateless Modular Monolith (Next.js BFF + FastAPI Async SSE + Managed LLM APIs)",
     )
+    s.append(_callout_pill(w - 28, 22, "Verify critical legal facts · Zero-thread SSE", "safe"))
     s.append(
         _box(
             28,
@@ -289,6 +302,7 @@ def build_02_adaptive_cascade() -> None:
         "02. Adaptive Inference Cascade (Compute Less)",
         "~70% of traffic resolved without calling an LLM; Adaptive Thinking enabled only for HARD queries",
     )
+    s.append(_callout_pill(w - 28, 22, "Skip unnecessary LLM calls (~70%)", "safe"))
     s.append(
         _box(
             28,
@@ -426,6 +440,7 @@ def build_03_ingestion_retrieval() -> None:
         "03. Offline Data Ingestion vs Online Hybrid Retrieval",
         "Real 837-chunk corpus (Law 35/36/2024 & Decree 168/2024): Recall@5 improved from 47.73% to 88.64%",
     )
+    s.append(_callout_pill(w - 28, 22, "Reduce network round trips (In-Memory PPR)", "data"))
     # Offline row
     s.append(
         f'<text x="28" y="92" font-family="{FONT}" font-size="11.5" font-weight="700" fill="#475569">OFFLINE INDEXING &amp; DATAOPS</text>'
@@ -548,6 +563,7 @@ def build_04_latency_optimization() -> None:
         "04. Latency & Concurrency Optimization (Before vs After)",
         "Eliminating buffered SSE, thread-per-stream exhaustion, and duplicate cold-miss LLM bursts",
     )
+    s.append(_callout_pill(w - 28, 22, "Stream without full-response buffering", "app"))
     # Before column
     s.append(_box(28, 88, 442, 255, "BEFORE (Legacy Bottlenecks)", [], "warn"))
     s.append(
@@ -661,6 +677,7 @@ def build_05_streaming_singleflight() -> None:
         "05. Lossless Async Streaming Singleflight (Compute Once)",
         "One leader drives upstream LLM streaming; followers share monotonic-seq events with isolated failure handling",
     )
+    s.append(_callout_pill(w - 28, 22, "Eliminate duplicate computation (-99% calls)", "safe"))
     s.append(
         _box(
             28,
@@ -777,6 +794,7 @@ def build_06_cloud_infrastructure() -> None:
         "06. Google Cloud Serverless Deployment & Scalability",
         "Stateless Cloud Run autoscaling with Direct VPC Egress, bounded DB pool, and Managed LLM APIs (No Kubernetes)",
     )
+    s.append(_callout_pill(w - 28, 22, "Scale horizontally · Protect provider quota", "api"))
     s.append(
         _box(
             28,

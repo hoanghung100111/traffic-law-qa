@@ -17,6 +17,8 @@
 <text x="28" y="36" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#0f172a">03. Offline Data Ingestion vs Online Hybrid Retrieval</text>
 <text x="28" y="56" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="400" fill="#475569">Real 837-chunk corpus (Law 35/36/2024 &amp; Decree 168/2024): Recall@5 improved from 47.73% to 88.64%</text>
 <line x1="28" y1="68" x2="952" y2="68" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="676" y="22" width="276" height="24" rx="12" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.2"/>
+<text x="814.0" y="38" text-anchor="middle" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="10.5" font-weight="700" fill="#134e4a">Reduce network round trips (In-Memory PPR)</text>
 <text x="28" y="92" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="700" fill="#475569">OFFLINE INDEXING &amp; DATAOPS</text>
 <rect x="28" y="102" width="165" height="76" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
 <text x="40" y="124" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" font-weight="700" fill="#0f172a">PDF / OCR</text>
