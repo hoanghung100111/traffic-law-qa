@@ -42,7 +42,7 @@ variable "qdrant_collection" {
 
 variable "litellm_model" {
   type        = string
-  default     = "gemini/gemini-2.0-flash-lite"
+  default     = "gemini/gemini-2.5-flash-lite"
   description = "Primary LiteLLM model route identifier (Hard tier)"
 }
 
