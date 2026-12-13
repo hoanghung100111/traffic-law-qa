@@ -1,0 +1,110 @@
+{
+  "commit_sha": "aca93c0aacbb37724e299c6f806f9d821513655f",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.22631-SP0",
+    "provider_mode": "mocked_async_210ms_decode_with_pre_flush_verifier",
+    "note": "Identical-key and distinct-key workloads are reported separately. Live DeepSeek/Qwen/OpenAI API keys are not configured in this local environment."
+  },
+  "identical_100_singleflight": {
+    "requests": 100,
+    "singleflight": true,
+    "upstream_llm_calls": 1,
+    "verified_responses": 100,
+    "ttft_p50_ms": 319.915,
+    "ttft_p95_ms": 327.864,
+    "e2e_p50_ms": 319.924,
+    "e2e_p95_ms": 327.873,
+    "throughput_streams_per_sec": 302.11
+  },
+  "distinct_100_independent": {
+    "requests": 100,
+    "singleflight": true,
+    "upstream_llm_calls": 100,
+    "verified_responses": 100,
+    "ttft_p50_ms": 319.818,
+    "ttft_p95_ms": 324.143,
+    "e2e_p50_ms": 319.827,
+    "e2e_p95_ms": 324.147,
+    "throughput_streams_per_sec": 302.06
+  },
+  "lossless_600_events_check": {
+    "events_per_stream": 600,
+    "subscribers": 20,
+    "all_byte_identical": true
+  },
+  "monthly_finops_matrix_100k_queries_30pct_llm": [
+    {
+      "label": "Qwen3.7 Flash",
+      "model_id": "dashscope/qwen3.7-flash",
+      "supports_thinking": true,
+      "input_usd_per_1m": 0.03,
+      "output_usd_per_1m": 0.13,
+      "monthly_30k_calls_uncached_usd": 2.99,
+      "monthly_30k_calls_with_prefix_cache_usd": 2.78
+    },
+    {
+      "label": "GPT-6 Luna",
+      "model_id": "openai/gpt-6-luna",
+      "supports_thinking": false,
+      "input_usd_per_1m": 0.1,
+      "output_usd_per_1m": 0.5,
+      "monthly_30k_calls_uncached_usd": 10.65,
+      "monthly_30k_calls_with_prefix_cache_usd": 9.64
+    },
+    {
+      "label": "Qwen3.8 Flash",
+      "model_id": "dashscope/qwen3.8-flash",
+      "supports_thinking": true,
+      "input_usd_per_1m": 0.15,
+      "output_usd_per_1m": 0.47,
+      "monthly_30k_calls_uncached_usd": 13.04,
+      "monthly_30k_calls_with_prefix_cache_usd": 11.52
+    },
+    {
+      "label": "DeepSeek V4.1 Flash (off-peak)",
+      "model_id": "deepseek/deepseek-flash",
+      "supports_thinking": true,
+      "input_usd_per_1m": 0.15,
+      "output_usd_per_1m": 0.6,
+      "monthly_30k_calls_uncached_usd": 14.4,
+      "monthly_30k_calls_with_prefix_cache_usd": 12.88
+    },
+    {
+      "label": "DeepSeek V4.1 Flash (peak)",
+      "model_id": "deepseek/deepseek-flash",
+      "supports_thinking": true,
+      "input_usd_per_1m": 0.3,
+      "output_usd_per_1m": 1.2,
+      "monthly_30k_calls_uncached_usd": 28.8,
+      "monthly_30k_calls_with_prefix_cache_usd": 25.76
+    },
+    {
+      "label": "Gemini 2.5/3.1 Flash-Lite",
+      "model_id": "gemini/gemini-2.5-flash-lite",
+      "supports_thinking": false,
+      "input_usd_per_1m": 0.1,
+      "output_usd_per_1m": 0.4,
+      "monthly_30k_calls_uncached_usd": 9.6,
+      "monthly_30k_calls_with_prefix_cache_usd": 8.59
+    },
+    {
+      "label": "GPT-6.1 Terra (escalation)",
+      "model_id": "openai/gpt-6.1-terra",
+      "supports_thinking": true,
+      "input_usd_per_1m": 1.0,
+      "output_usd_per_1m": 5.0,
+      "monthly_30k_calls_uncached_usd": 106.5,
+      "monthly_30k_calls_with_prefix_cache_usd": 96.38
+    },
+    {
+      "label": "Qwen4-Max (escalation)",
+      "model_id": "dashscope/qwen4-max",
+      "supports_thinking": true,
+      "input_usd_per_1m": 1.2,
+      "output_usd_per_1m": 4.8,
+      "monthly_30k_calls_uncached_usd": 115.2,
+      "monthly_30k_calls_with_prefix_cache_usd": 103.05
+    }
+  ]
+}

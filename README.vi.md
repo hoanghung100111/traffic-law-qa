@@ -51,7 +51,7 @@ Câu hỏi pháp lý giao thông đường bộ Việt Nam cực kỳ nhạy c�
 | **Truy xuất `Recall@5` / `Grounding`** (`DBSF + Booster + PPR`) | `47.73%` / `73.86%` | **`88.64%` / `97.73%`** | **`+40.91 pts` / `+23.87 pts`** | Corpus thật `837` chunks |
 | **Streaming `TTFT`** *(giải mã 240 ms / 6 token)* | `742.76 ms` (`tỷ lệ 0.9999`) | **`43.01 ms`** (`tỷ lệ 0.1743`) | **`-94.21%` TTFT** | Mô phỏng stream cục bộ |
 | **Burst 20 request lạnh đồng thời (Singleflight)** | `20` lượt gọi LLM | **`1` lượt gọi (`19` gộp chung)** | **`-95.0%` gọi trùng** | `SingleflightCoalescer` |
-| **100 luồng Async SSE đồng thời** *(mô phỏng 210 ms)* | `100` lượt LLM (`97.44 ms` P95 TTFT) | **`1` lượt LLM (`68.12 ms` P95 TTFT, `311.23 streams/s`)** | **`-99.0%` gọi · `-30.1%` P95 TTFT** | `AsyncStreamingSingleflight` |
+| **100 luồng Async SSE** *(trùng key vs khác key, mô phỏng 210 ms + kiểm định trước khi phát)* | `100` lượt LLM / rủi ro lọt số phạt sai | **Trùng key: `1` lượt (`-99%`) · Khác key: `100` lượt (`302.1 streams/s`) · `0` mức phạt ảo** | **Lossless (`600` events) + Pre-flush verified** | `AsyncStreamingSingleflight` + `LegalAnswerVerifier` |
 | **False-Hit Semantic Cache (Hard-Negative 6 cặp khung phạt)** | `5 / 6` (`83.33%`) | **`0 / 6` (`0.00%`)** | **Triệt tiêu `100%`** | Bộ test hard-negative |
 
 ---
@@ -83,7 +83,7 @@ BACKEND_URL=http://127.0.0.1:8000 npm run start
 
 - **Quyết định Kiến trúc (ADRs) & Sơ đồ:** [`docs/decisions/`](docs/decisions/) (ADR-0001 đến [ADR-0006](docs/decisions/0006-true-streaming-guarded-distributed-cache-and-legal-verifier.md)) · [`docs/diagrams/README.md`](docs/diagrams/README.md)
 - **Kiểm toán & Báo cáo Refactor:** [`docs/optimization/system-audit.md`](docs/optimization/system-audit.md) · [`docs/optimization/refactoring-report.md`](docs/optimization/refactoring-report.md) · [`docs/optimization/review-findings.md`](docs/optimization/review-findings.md)
-- **Benchmark & Phân tích Chi phí Cloud/GPU:** [`docs/optimization/bottleneck-analysis-and-benchmarks.md`](docs/optimization/bottleneck-analysis-and-benchmarks.md) · [`docs/optimization/cloud-gpu-cost-and-capacity.md`](docs/optimization/cloud-gpu-cost-and-capacity.md) · [`docs/optimization/v2-capacity-finops-and-gpu.md`](docs/optimization/v2-capacity-finops-and-gpu.md)
+- **Benchmark & FinOps Managed API:** [`docs/optimization/v3-managed-api-and-streaming.md`](docs/optimization/v3-managed-api-and-streaming.md) · [`docs/optimization/v2-capacity-finops-and-gpu.md`](docs/optimization/v2-capacity-finops-and-gpu.md) · [`docs/optimization/bottleneck-analysis-and-benchmarks.md`](docs/optimization/bottleneck-analysis-and-benchmarks.md) · [`docs/optimization/cloud-gpu-cost-and-capacity.md`](docs/optimization/cloud-gpu-cost-and-capacity.md)
 - **SRE Runbooks & Hướng dẫn Rollback:** [`docs/optimization/sre-runbooks-and-deployment.md`](docs/optimization/sre-runbooks-and-deployment.md)
 
 ---
