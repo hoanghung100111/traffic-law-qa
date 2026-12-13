@@ -1,16 +1,16 @@
-"""LangGraph state-machine adapter with deterministic split plus zero-LLM score grading."""
+"""LangGraph state-machine adapter with shared pool, true streaming, legal verification."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
 from traffic_law_qa.domain.agent_workflow import AgentWorkflowRules
-from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
 from traffic_law_qa.domain.entities import Answer, RetrievedChunk
 from traffic_law_qa.domain.exceptions import ValidationError
-from traffic_law_qa.domain.value_objects import QueryClass
+from traffic_law_qa.domain.legal_answer_verifier import LegalAnswerVerifier
+from traffic_law_qa.domain.value_objects import QueryClass, QueryDifficulty
 from traffic_law_qa.ports.llm_port import TextGenerationPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
 
@@ -27,7 +27,7 @@ class _GraphState(TypedDict):
 
 
 class LangGraphAgentAdapter:
-    """Executes parallel retrieval with optional deterministic split plus score grading."""
+    """Executes parallel retrieval with deterministic split, score grading, streaming."""
 
     def __init__(
         self,
@@ -40,6 +40,7 @@ class LangGraphAgentAdapter:
         top_k_per_question: int = 5,
         deterministic_decompose: bool = False,
         score_grader_threshold: float | None = None,
+        max_context_tokens: int = 2400,
     ) -> None:
         self._model = text_model
         self._retriever = retriever
@@ -50,7 +51,13 @@ class LangGraphAgentAdapter:
         self._top_k = top_k_per_question
         self._det_decompose = deterministic_decompose
         self._score_threshold = score_grader_threshold
+        self._max_ctx_tokens = max_context_tokens
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="rag-agent")
         self._compiled: Any = self._build_graph()
+
+    def close(self) -> None:
+        """Shut down shared retrieval worker pool cleanly."""
+        self._pool.shutdown(wait=False)
 
     def answer_complex_query(self, query: str) -> Answer:
         """Invoke compiled LangGraph state machine returning a grounded Answer."""
@@ -75,6 +82,50 @@ class LangGraphAgentAdapter:
             citations=tuple(final["citations"]),
         )
 
+    def stream_complex_query(
+        self,
+        query: str,
+    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], Iterator[str]]:
+        """Resolve evidence synchronously then return verified citations plus live token stream."""
+        cleaned = query.strip()
+        if not cleaned:
+            raise ValidationError("Query cannot be empty")
+        state: _GraphState = {
+            "query": cleaned,
+            "sub_questions": [],
+            "retrieved_chunks": {},
+            "relevant_chunks": {},
+            "needs_rewrite": [],
+            "rewrite_counts": {},
+            "answer": "",
+            "citations": (),
+        }
+        state = self._node_decompose(state)
+        while True:
+            state = self._node_retrieve(state)
+            state = self._node_grade(state)
+            if self._route_after_grade(state) == "rewrite":
+                state = self._node_rewrite(state)
+            else:
+                break
+
+        if not AgentWorkflowRules.has_evidence(state["relevant_chunks"]):
+            msg = self._insufficient
+            return (), (), iter((msg,))
+
+        flat = tuple(c for group in state["relevant_chunks"].values() for c in group)
+        context, citations = LegalAnswerVerifier.build_budgeted_synthesis_context(
+            state["relevant_chunks"],
+            difficulty=QueryDifficulty.HARD,
+            max_input_tokens=self._max_ctx_tokens,
+        )
+        prompt = LegalAnswerVerifier.build_prefix_cached_prompt(
+            self._prompts["synthesizer"],
+            context,
+            cleaned,
+        )
+        return citations, flat, self._model.generate_stream(prompt)
+
     def _build_graph(self) -> Any:
         graph: Any = StateGraph(_GraphState)
         graph.add_node("decompose", self._node_decompose)
@@ -82,7 +133,6 @@ class LangGraphAgentAdapter:
         graph.add_node("grade", self._node_grade)
         graph.add_node("rewrite", self._node_rewrite)
         graph.add_node("synthesize", self._node_synthesize)
-
         graph.set_entry_point("decompose")
         graph.add_edge("decompose", "retrieve")
         graph.add_edge("retrieve", "grade")
@@ -98,17 +148,14 @@ class LangGraphAgentAdapter:
     def _node_decompose(self, state: _GraphState) -> _GraphState:
         if self._det_decompose:
             fast_clauses = AgentWorkflowRules.split_compound_query(
-                state["query"],
-                limit=self._max_sub,
+                state["query"], limit=self._max_sub
             )
             if fast_clauses is not None:
                 return {**state, "sub_questions": fast_clauses}
-
         prompt = f"{self._prompts['decomposer']}\n\nCâu hỏi gốc: {state['query']}"
         try:
             sub_q = AgentWorkflowRules.parse_sub_questions(
-                self._model.generate(prompt),
-                limit=self._max_sub,
+                self._model.generate(prompt), limit=self._max_sub
             )
         except ValidationError:
             sub_q = [state["query"]]
@@ -128,15 +175,13 @@ class LangGraphAgentAdapter:
             outcome = self._retriever.retrieve(question, top_k=self._top_k)
             return question, list(outcome.results)
 
-        with ThreadPoolExecutor(max_workers=min(4, len(missing))) as pool:
-            for sq, chunks in pool.map(fetch_one, missing):
-                retrieved[sq] = chunks
+        for sq, chunks in self._pool.map(fetch_one, missing):
+            retrieved[sq] = chunks
         return {**state, "retrieved_chunks": retrieved}
 
     def _node_grade(self, state: _GraphState) -> _GraphState:
         active = AgentWorkflowRules.active_retrievals(
-            state["sub_questions"],
-            state["retrieved_chunks"],
+            state["sub_questions"], state["retrieved_chunks"]
         )
         relevant: dict[str, list[RetrievedChunk]] = {}
         needs_rewrite: list[str] = []
@@ -171,8 +216,7 @@ class LangGraphAgentAdapter:
             prompt = f"{self._prompts['grader']}\n\nCâu hỏi: {sq}\n\nCác đoạn:\n{numbered}"
             try:
                 flags = AgentWorkflowRules.parse_grades(
-                    self._model.generate(prompt),
-                    expected_count=len(chunks),
+                    self._model.generate(prompt), expected_count=len(chunks)
                 )
             except ValidationError:
                 flags = [True for _ in chunks]
@@ -183,8 +227,7 @@ class LangGraphAgentAdapter:
         return {**state, "relevant_chunks": relevant, "needs_rewrite": needs_rewrite}
 
     def _grade_in_single_batch(
-        self,
-        items: list[tuple[str, list[RetrievedChunk]]],
+        self, items: list[tuple[str, list[RetrievedChunk]]]
     ) -> dict[int, list[bool]]:
         blocks: list[str] = []
         expected_lengths: dict[int, int] = {}
@@ -197,8 +240,7 @@ class LangGraphAgentAdapter:
         prompt = f"{self._prompts['batch_grader']}\n\n" + "\n\n".join(blocks)
         try:
             return AgentWorkflowRules.parse_batch_grades(
-                self._model.generate(prompt),
-                expected_lengths=expected_lengths,
+                self._model.generate(prompt), expected_lengths=expected_lengths
             )
         except ValidationError:
             return {idx: [True] * count for idx, count in expected_lengths.items()}
@@ -221,17 +263,13 @@ class LangGraphAgentAdapter:
             prompt = f"{self._prompts['batch_rewriter']}\n\n" + "\n".join(lines)
             try:
                 rewritten_map = AgentWorkflowRules.parse_batch_rewrites(
-                    self._model.generate(prompt),
-                    expected_indices=list(range(len(actionable))),
+                    self._model.generate(prompt), expected_indices=list(range(len(actionable)))
                 )
             except ValidationError:
                 rewritten_map = dict(enumerate(actionable))
             for idx, old_sq in enumerate(actionable):
                 sub_questions, counts = AgentWorkflowRules.record_rewrite(
-                    sub_questions,
-                    counts,
-                    old_sq,
-                    rewritten_map[idx],
+                    sub_questions, counts, old_sq, rewritten_map[idx]
                 )
             return {
                 **state,
@@ -239,15 +277,11 @@ class LangGraphAgentAdapter:
                 "rewrite_counts": counts,
                 "needs_rewrite": [],
             }
-
         for old_sq in actionable:
             prompt = f"{self._prompts['rewriter']}\n\nCâu hỏi cần viết lại: {old_sq}"
             rewritten = self._model.generate(prompt).strip() or old_sq
             sub_questions, counts = AgentWorkflowRules.record_rewrite(
-                sub_questions,
-                counts,
-                old_sq,
-                rewritten,
+                sub_questions, counts, old_sq, rewritten
             )
         return {
             **state,
@@ -259,12 +293,13 @@ class LangGraphAgentAdapter:
     def _node_synthesize(self, state: _GraphState) -> _GraphState:
         if not AgentWorkflowRules.has_evidence(state["relevant_chunks"]):
             return {**state, "answer": self._insufficient, "citations": ()}
-        context, citations = LegalAnswerFormatter.build_synthesis_context(state["relevant_chunks"])
-        prompt = (
-            f"{self._prompts['synthesizer']}\n\n"
-            f"Câu hỏi: {state['query']}\n\n"
-            f"Văn bản pháp luật:\n{context}\n\n"
-            "Trả lời:"
+        context, citations = LegalAnswerVerifier.build_budgeted_synthesis_context(
+            state["relevant_chunks"],
+            difficulty=QueryDifficulty.HARD,
+            max_input_tokens=self._max_ctx_tokens,
+        )
+        prompt = LegalAnswerVerifier.build_prefix_cached_prompt(
+            self._prompts["synthesizer"], context, state["query"]
         )
         answer_text = self._model.generate(prompt)
         return {**state, "answer": answer_text, "citations": citations}

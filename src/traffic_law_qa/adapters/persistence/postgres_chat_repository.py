@@ -11,9 +11,9 @@ from uuid import uuid4
 import psycopg
 from psycopg.rows import dict_row
 
+from traffic_law_qa.adapters.persistence.postgres_pool import BoundedPostgresPool
 from traffic_law_qa.domain.cursor_codec import CursorCodec
 from traffic_law_qa.domain.entities import ChatMessage, ChatSession, NewChatMessage
-from traffic_law_qa.domain.exceptions import DependencyUnavailableError
 from traffic_law_qa.domain.value_objects import Page
 
 
@@ -32,11 +32,22 @@ class PostgresChatRepository:
         schema_path: Path,
         timeout_seconds: float = 5.0,
         connect_fn: Callable[[str, float], Any] = _default_pg_connect,
+        pool_max_size: int = 10,
     ) -> None:
         self._dsn = dsn
         self._schema_path = schema_path
         self._timeout = timeout_seconds
         self._connect_fn = connect_fn
+        self._pool = BoundedPostgresPool(
+            dsn=dsn,
+            timeout_seconds=timeout_seconds,
+            connect_fn=connect_fn,
+            max_size=pool_max_size,
+        )
+
+    def close(self) -> None:
+        """Close underlying PostgreSQL connection pool cleanly."""
+        self._pool.close()
 
     @staticmethod
     def _utc_now() -> str:
@@ -44,17 +55,8 @@ class PostgresChatRepository:
 
     @contextmanager
     def _connect(self) -> Iterator[Any]:
-        try:
-            conn = self._connect_fn(self._dsn, self._timeout)
-        except psycopg.Error as exc:
-            raise DependencyUnavailableError("PostgreSQL connection failed") from exc
-        try:
-            with conn:
-                yield conn
-        except psycopg.Error as exc:
-            raise DependencyUnavailableError("PostgreSQL query failed") from exc
-        finally:
-            conn.close()
+        with self._pool.connection() as conn:
+            yield conn
 
     def initialize(self) -> None:
         """Apply idempotent PostgreSQL DDL schema."""

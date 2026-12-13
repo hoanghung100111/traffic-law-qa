@@ -3,7 +3,7 @@
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from traffic_law_qa.adapters.http.schemas import (
@@ -148,6 +148,7 @@ def build_chat_router(
         session_id: str,
         body: ChatMessageCreateSchema,
         user_id: Annotated[str, Depends(require_user)],
+        idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
     ) -> dict[str, Any]:
         decision = rate_limiter.allow_request(
             key=f"chat:{user_id}",
@@ -159,7 +160,9 @@ def build_chat_router(
                 "Chat rate limit exceeded",
                 retry_after_seconds=decision.retry_after_seconds,
             )
-        answer = ensure_chat().send_message(user_id, session_id, body.query)
+        answer = ensure_chat().send_message(
+            user_id, session_id, body.query, idempotency_key=idempotency_key
+        )
         return {
             "answer": answer.answer,
             "citations": list(answer.citations),

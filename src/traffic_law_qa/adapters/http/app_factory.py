@@ -32,6 +32,8 @@ def create_http_app(
     web_dir: Path | None = None,
     on_shutdown: Callable[[], None] | None = None,
     telemetry: TelemetryPort | None = None,
+    max_concurrent_requests: int = 64,
+    admission_timeout_seconds: float = 3.0,
 ) -> FastAPI:
     """Construct hardened FastAPI application mapping domain errors to safe HTTP codes."""
 
@@ -54,6 +56,8 @@ def create_http_app(
         SecurityTelemetryMiddleware,
         max_body_bytes=max_body_bytes,
         telemetry=telemetry,
+        max_concurrent_requests=max_concurrent_requests,
+        admission_timeout_seconds=admission_timeout_seconds,
     )
     if cors_origins:
         app.add_middleware(
@@ -61,7 +65,7 @@ def create_http_app(
             allow_origins=list(cors_origins),
             allow_credentials=False,
             allow_methods=["GET", "POST", "PATCH", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "X-Request-Id"],
+            allow_headers=["Authorization", "Content-Type", "X-Request-Id", "Idempotency-Key"],
         )
 
     if web_dir is not None and web_dir.is_dir():

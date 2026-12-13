@@ -3,6 +3,7 @@ provider = "litellm"
 model = "gemini/gemini-2.0-flash-lite"
 timeout_seconds = 30.0
 max_output_tokens = 1024
+max_context_tokens = 2400
 temperature = 0.0
 num_retries = 1
 seed = 42

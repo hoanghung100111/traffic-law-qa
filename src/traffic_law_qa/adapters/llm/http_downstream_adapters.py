@@ -1,5 +1,7 @@
 """HTTP downstream adapters calling internal retriever or agent Cloud Run services."""
 
+from collections.abc import Iterator
+
 import httpx
 
 from traffic_law_qa.domain.entities import Answer, RetrievalResult, RetrievedChunk
@@ -77,3 +79,11 @@ class HttpLegalAgentAdapter:
             )
         except (httpx.HTTPError, KeyError, TypeError, ValueError) as exc:
             raise DependencyUnavailableError("Remote legal agent service unavailable") from exc
+
+    def stream_complex_query(
+        self,
+        query: str,
+    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], Iterator[str]]:
+        """Delegate complex query over internal HTTP returning citations plus answer stream."""
+        ans = self.answer_complex_query(query)
+        return ans.citations, (), iter((ans.answer,))

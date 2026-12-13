@@ -2,7 +2,7 @@
 
 import json
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 
 from traffic_law_qa.adapters.embedding.fastembed_dense_adapter import FastEmbedDenseAdapter
@@ -246,6 +246,9 @@ def _benchmark_agent_modes(
             if "Câu hỏi cần viết lại" in prompt:
                 return "người điều khiển xe mô tô vi phạm quy tắc giao thông Nghị định 168"
             return "Tổng hợp mức phạt theo Điều 7 Nghị định 168/2024/NĐ-CP."
+
+        def generate_stream(self, prompt: str) -> Iterator[str]:
+            yield self.generate(prompt)
 
     query = "xe máy vừa say rượu vừa vượt đèn đỏ vừa không mũ phạt sao"
     sequential_prompts = {

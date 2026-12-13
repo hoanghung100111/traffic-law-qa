@@ -140,9 +140,49 @@ class RetrieveChunksUseCase:
         want_points = analyzed.asks_point_deduction if analyzed is not None else False
         want_forward = analyzed is not None and not analyzed.asks_fine
 
+        seed_chunks = primary[:3]
+        if (
+            analyzed is not None
+            and analyzed.explicit_dieu is not None
+            and analyzed.explicit_khoan is not None
+        ):
+            direct_ids: list[str] = []
+            for seed in seed_chunks:
+                for rel_id in graph.related_chunk_ids(
+                    seed.chunk_id,
+                    include_point_deduction=want_points,
+                    include_split_siblings=True,
+                    include_forward_refs=False,
+                ):
+                    if rel_id not in seen and rel_id not in direct_ids:
+                        direct_ids.append(rel_id)
+            if direct_ids:
+                fetched_direct = lookup.get_by_chunk_ids(direct_ids[: self._max_expanded])
+                if fetched_direct:
+                    anchor = primary[0].score
+                    attached_direct = [
+                        replace(item, score=round(max(0.01, anchor * 0.90), 6))
+                        for item in fetched_direct
+                    ]
+                    return [*primary[:2], *attached_direct, *primary[2:]][:top_k]
+
+        has_any_edge = any(
+            bool(
+                graph.weighted_neighbors(
+                    chunk.chunk_id,
+                    include_point_deduction=want_points,
+                    include_split_siblings=True,
+                    include_forward_refs=want_forward,
+                )
+            )
+            for chunk in seed_chunks
+        )
+        if not has_any_edge:
+            return primary
+
         seed_scores = {
             chunk.chunk_id: max(0.05, chunk.score) / (idx + 1)
-            for idx, chunk in enumerate(primary[:3])
+            for idx, chunk in enumerate(seed_chunks)
         }
         ppr_ranks = self._ppr.propagate(
             seed_scores,
