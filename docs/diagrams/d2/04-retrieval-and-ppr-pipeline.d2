@@ -1,0 +1,13 @@
+# Hybrid Retrieval, Selective Graph Expansion & Context Budgeting Pipeline
+direction: down
+
+q: "User Query (Vietnamese or Diacritic-less ASCII)"
+analyze: "LegalQueryAnalyzer.analyze()\nUnicode NFC · Colloquial Expansion · Vehicle · BAC/Speed/CC · Temporal"
+embed: "MemoizedDenseEmbeddingAdapter + FastEmbed BM25\n(1x query vector reused across cache, routing, search)"
+qdrant: "Qdrant Hybrid Search (Prefetch Dense + Sparse -> Fusion.DBSF)"
+boost: "StructuralBooster\n(Ratio-normalized vehicle, explicit Điều/Khoản, fine-field boost)"
+gate: "GatedRerankerAdapter\n(Cross-Encoder invoked only if top-1 margin < 0.25)"
+graph_check: "Selective Graph Expansion\n1. Explicit Điều+Khoản -> O(1) direct lookup\n2. Zero outgoing edges -> short-circuit\n3. Multi-hop chains -> 6-step HippoRAG-2 PPR (<0.4 ms)"
+budget: "LegalAnswerVerifier.build_budgeted_synthesis_context()\nVerbatim statutory text capped at max_context_tokens (2400)"
+
+q -> analyze -> embed -> qdrant -> boost -> gate -> graph_check -> budget

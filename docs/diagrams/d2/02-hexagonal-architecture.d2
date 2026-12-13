@@ -1,0 +1,44 @@
+# Strict Hexagonal Architecture (Verified by AST Import + DFS Cycle Invariants)
+direction: right
+
+inbound: "Inbound Adapters\n(adapters/http/)" {
+  query_router: "query_router.py\n(/query, /query/stream, /ready)"
+  chat_router: "chat_router.py\n(/chat/sessions/*)"
+  ops_router: "ops_router.py\n(/metrics, /ops/diagnostics)"
+  middleware: "middleware.py\n(Admission Semaphore + HSTS)"
+}
+
+application: "Application Layer\n(0 Third-Party Imports)" {
+  answer_uc: "AnswerQueryUseCase\n+ SingleflightCoalescer"
+  stream_orch: "stream_orchestrator.py\n(True SSE v1 Protocol)"
+  retrieve_uc: "RetrieveChunksUseCase\n(DBSF + Booster + Selective PPR)"
+  chat_uc: "ManageChatUseCase\n(BOLA + Idempotency)"
+}
+
+ports: "Ports (typing.Protocol)\n(0 Third-Party Imports)" {
+  driving: "QueryUseCasePort\nChatUseCasePort"
+  driven: "AnswerCachePort · TextGenerationPort\nLegalAgentPort · HybridSearchPort\nChatRepositoryPort · RateLimiterPort"
+}
+
+domain: "Pure Domain Layer\n(Python 3.11 Stdlib Only)" {
+  analyzer: "LegalQueryAnalyzer\n(Vehicles, BAC/Speed/CC, Temporal)"
+  classifier: "QueryClassifier\n+ SplitConformalCalibrator"
+  verifier: "LegalAnswerVerifier\n(Citation & Fine Entailment)"
+  graph: "LegalReferenceGraph\n+ PersonalizedPageRank"
+  breaker: "CircuitBreaker\n+ CursorCodec"
+  cache_dom: "GuardedSemanticCache\n(Opt-in, Bounded Partitions)"
+}
+
+outbound: "Outbound Adapters\n(adapters/*)" {
+  llm: "LiteLLMGenerationAdapter\n+ LangGraphAgentAdapter"
+  search: "QdrantSearchAdapter\n+ FastEmbed / Torch"
+  cache: "TieredAnswerCacheAdapter\n+ RedisSlidingWindowRateLimiter"
+  db: "PostgresChatRepository\n(BoundedPostgresPool)"
+}
+
+inbound -> ports.driving: "calls"
+application -> ports.driven: "depends on"
+application -> domain: "executes pure rules"
+ports -> domain: "references entities"
+outbound -> ports.driven: "implements"
+outbound -> domain: "maps entities"

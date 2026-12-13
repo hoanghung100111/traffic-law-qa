@@ -1,0 +1,44 @@
+# Cloud Run v2 Production Topology with Direct VPC Egress (infra/terraform/main.tf)
+direction: right
+
+internet: "Public HTTPS Clients" {
+  shape: cloud
+}
+
+gcp: "Google Cloud Platform (Region: asia-southeast1)" {
+  cloud_run: "Cloud Run v2 Service\ntraffic-law-qa-api\nmin=1 · max=10 · concurrency=40\nstartup_cpu_boost=true · /ready probe" {
+    style.fill: "#e9f3ed"
+    style.stroke: "#174d3c"
+  }
+
+  vpc: "Direct VPC Egress (PRIVATE_RANGES_ONLY)" {
+    redis: "Memorystore Redis 7.0\n1 GB Basic (Private IP)\nL2 Exact Cache + Distributed Rate Limit" {
+      shape: cylinder
+    }
+  }
+
+  secrets: "Secret Manager\nGEMINI_API_KEY · QDRANT_KEY\nDATABASE_URL · OPS_AUTH_TOKEN" {
+    shape: document
+  }
+
+  ar: "Artifact Registry\nPinned sha256 Image\n(Includes verified 837-chunk corpus)" {
+    shape: package
+  }
+
+  sa: "Least-Privilege Service Account\nroles/secretmanager.secretAccessor"
+}
+
+external: "Managed Data & Inference Services" {
+  qdrant: "Qdrant Cloud (asia-southeast1)" { shape: cylinder }
+  pg: "Cloud SQL / Neon PostgreSQL (Pooled)" { shape: cylinder }
+  llm: "Managed LLM via LiteLLM\n(or Optional Private L4 GPU vLLM/SGLang)" { shape: cloud }
+}
+
+internet -> gcp.cloud_run: "HTTPS / SSE"
+gcp.cloud_run -> gcp.vpc.redis: "Private RFC1918 TCP"
+gcp.cloud_run -> gcp.secrets: "Mount at startup"
+gcp.sa -> gcp.secrets: "IAM Access"
+gcp.ar -> gcp.cloud_run: "Immutable Digest"
+gcp.cloud_run -> external.qdrant: "HTTPS"
+gcp.cloud_run -> external.pg: "TLS Pooled SQL"
+gcp.cloud_run -> external.llm: "HTTPS Stream"

@@ -1,0 +1,59 @@
+# C4 System Context — Traffic Law QA (Implemented + Optional Self-Hosted GPU Profile)
+direction: right
+
+user: "Driver / Citizen\n(Browser / Mobile)" {
+  shape: person
+}
+
+frontend: "Next.js BFF & UI\n(frontend/ — Primary UI)\nSSE ReadableStream + Auth Proxy" {
+  style.fill: "#e9f3ed"
+  style.stroke: "#174d3c"
+}
+
+api: "Traffic Law QA API\n(FastAPI Unified Modular Monolith)\nHexagonal Architecture + Admission Bulkhead" {
+  style.fill: "#ffffff"
+  style.stroke: "#174d3c"
+  style.stroke-width: 2
+}
+
+redis: "Memorystore Redis\nL2 Exact Cache + Distributed Rate Limit\n(Private VPC — Optional)" {
+  shape: cylinder
+  style.fill: "#f5f7fa"
+}
+
+qdrant: "Qdrant Vector Store\nHybrid Dense + BM25 (DBSF)\n837 Statutory Provisions" {
+  shape: cylinder
+  style.fill: "#f5f7fa"
+}
+
+postgres: "PostgreSQL / SQLite\nUser-Scoped Chat History\n(BOLA Enforced)" {
+  shape: cylinder
+  style.fill: "#f5f7fa"
+}
+
+llm_cloud: "Managed LLM API\n(LiteLLM -> Gemini Flash / Fallback)\n[Implemented]" {
+  shape: cloud
+  style.fill: "#fff5f0"
+  style.stroke: "#bf4520"
+}
+
+llm_gpu: "Self-Hosted GPU Engine\n(vLLM / SGLang AWQ + FP8 KV)\n[Configured — Optional]" {
+  shape: cloud
+  style.stroke-dash: 4
+  style.fill: "#f4f4f8"
+}
+
+oauth: "Google OAuth2\nID-Token Verification" {
+  shape: cloud
+}
+
+user -> frontend: "HTTPS + SSE Stream"
+frontend -> api: "POST /query/stream (SSE)\n/chat/* (Bearer + Idempotency-Key)"
+api -> redis: "TCP (VPC Private)"
+api -> qdrant: "HTTPS Hybrid DBSF"
+api -> postgres: "Pooled SQL"
+api -> llm_cloud: "HTTPS stream=true"
+api -> llm_gpu: "OpenAI-compat /v1\n(when LITELLM_API_BASE set)" {
+  style.stroke-dash: 4
+}
+api -> oauth: "JWKS / Token Verify"

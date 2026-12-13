@@ -62,7 +62,7 @@
 
 | Feature Flag / Env Var | Config Location | Default | Rollback / Disable Value | Purpose |
 |---|---|---|---|---|
-| `SEMANTIC_CACHE_ENABLED` | `configs/app.toml` `[cache]` | `true` | `false` | Toggles statutory-bracket-guarded L1+Redis semantic cache |
+| `SEMANTIC_CACHE_ENABLED` | `configs/app.toml` `[cache]` | `false` | `false` | Enables experimental L1+Redis semantic cache; validate false hits before enabling |
 | `SINGLEFLIGHT_ENABLED` | `configs/app.toml` `[cache]` | `true` | `false` | Coalesces concurrent identical cache-miss queries into `1` upstream call |
 | `CACHE_VERSION` | `configs/app.toml` `[cache]` | `"v1"` | Bump (`"v2"`) | Instantaneous global exact + semantic cache invalidation |
 | `MAX_CONCURRENT_REQUESTS` | `configs/app.toml` `[server]` | `64` | Raise (`256`) | Bounded ASGI admission semaphore (`503` + `Retry-After: 2` on saturation) |
