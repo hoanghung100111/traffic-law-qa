@@ -1,15 +1,18 @@
 """Application use case coordinating 4-tier caching, conformal routing, RAG synthesis."""
 
+import asyncio
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
+from traffic_law_qa.application.async_stream_orchestrator import dispatch_tiered_stream_async
 from traffic_law_qa.application.singleflight import SingleflightCoalescer
 from traffic_law_qa.application.stream_orchestrator import (
     dispatch_tiered_stream,
     emit_instant_answer_events,
 )
+from traffic_law_qa.application.streaming_singleflight import AsyncStreamingSingleflight
 from traffic_law_qa.application.tier_dispatcher import (
     classify_with_cascade,
     execute_in_scope_tier,
@@ -74,6 +77,7 @@ class AnswerQueryUseCase:
         self._singleflight: SingleflightCoalescer[Answer] = SingleflightCoalescer(
             enabled=singleflight_enabled
         )
+        self._stream_singleflight = AsyncStreamingSingleflight(enabled=singleflight_enabled)
 
     def close(self) -> None:
         """Release shared worker thread pool during graceful application shutdown."""
@@ -174,6 +178,95 @@ class AnswerQueryUseCase:
                 ans, use_cache, key, target, vec, analyzed
             ),
         )
+
+    async def execute_stream_async(
+        self,
+        query: str,
+        *,
+        use_cache: bool = True,
+    ) -> AsyncIterator[dict[str, object]]:
+        """Native async SSE stream with in-process streaming singleflight."""
+        start = time.perf_counter()
+        cleaned = self._validate_query(query)
+        inj = LegalAnswerVerifier.detect_prompt_injection(cleaned)
+        analyzed = self._analyzer.analyze(cleaned) if self._analyzer is not None else None
+        key = analyzed.canonical_key if analyzed is not None else cleaned
+        target = analyzed.expanded_query if analyzed is not None else cleaned
+
+        hit, cache_ms, vec = await asyncio.to_thread(
+            self._lookup_caches, cleaned, key, target, analyzed, use_cache, start
+        )
+        if hit is not None:
+            for ev in emit_instant_answer_events(hit, verification_status="cached"):
+                yield ev
+            return
+
+        async def _leader_stream() -> AsyncIterator[dict[str, object]]:
+            cls_start = time.perf_counter()
+            q_class, diff, resolved_vec = await asyncio.to_thread(
+                classify_with_cascade,
+                cleaned=cleaned,
+                embed_target=target,
+                existing_vec=vec,
+                classifier=self._classifier,
+                embedder=self._embedder,
+                jev_classifier=self._jev_classifier,
+                jev_escalation_only=self._jev_escalation_only,
+            )
+            cls_ms = round((time.perf_counter() - cls_start) * 1000.0, 3)
+            if q_class == QueryClass.OUT_OF_SCOPE:
+                tot = round((time.perf_counter() - start) * 1000.0, 3)
+                oos = Answer(
+                    query=cleaned,
+                    answer=self._out_of_scope,
+                    query_class=q_class,
+                    timings=StageTimings(
+                        cache_ms=cache_ms, classify_ms=cls_ms, total_ms=tot, ttft_ms=tot
+                    ),
+                )
+                self._emit_telemetry(oos, cache_hit=False)
+                for ev in emit_instant_answer_events(oos, verification_status="out_of_scope"):
+                    yield ev
+                return
+
+            async for ev in dispatch_tiered_stream_async(
+                cleaned=cleaned,
+                query_class=q_class,
+                difficulty=diff,
+                analyzed=analyzed,
+                injection_flag=inj,
+                start_total=start,
+                cache_ms=cache_ms,
+                classify_ms=cls_ms,
+                retriever=self._retriever,
+                formatter=self._formatter,
+                medium_synthesizer=self._medium_synthesizer,
+                synthesizer_prompt=self._synthesizer_prompt,
+                max_context_tokens=self._max_context_tokens,
+                retrieve_medium_fn=lambda q: retrieve_medium_dual_vehicle(
+                    q, self._retriever, self._pool
+                ),
+                legal_agent=self._agent,
+                on_complete=lambda ans: self._finalize_stream(
+                    ans, use_cache, key, target, resolved_vec, analyzed
+                ),
+            ):
+                yield ev
+
+        if not use_cache:
+            async for ev in _leader_stream():
+                yield ev
+            return
+
+        def _on_coalesced() -> None:
+            fn = getattr(self._telemetry, "record_singleflight_coalesced", None)
+            if callable(fn):
+                fn()
+
+        async for ev in self._stream_singleflight.subscribe_or_lead(
+            key, _leader_stream, on_coalesced=_on_coalesced
+        ):
+            yield ev
 
     def _validate_query(self, query: str) -> str:
         cleaned = query.strip()

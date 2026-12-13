@@ -1,6 +1,7 @@
 """LangGraph state-machine adapter with shared pool, true streaming, legal verification."""
 
-from collections.abc import Iterator, Mapping
+import asyncio
+from collections.abc import AsyncIterator, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypedDict
 
@@ -86,11 +87,11 @@ class LangGraphAgentAdapter:
             citations=tuple(final["citations"]),
         )
 
-    def stream_complex_query(
+    def prepare_complex_synthesis(
         self,
         query: str,
-    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], Iterator[str]]:
-        """Resolve evidence synchronously then return verified citations plus live token stream."""
+    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], str | None]:
+        """Resolve sub-questions, retrieve, grade, and build prefix-cached synthesis prompt."""
         state = _initial_state(query)
         state = self._node_decompose(state)
         while True:
@@ -102,8 +103,7 @@ class LangGraphAgentAdapter:
                 break
 
         if not AgentWorkflowRules.has_evidence(state["relevant_chunks"]):
-            msg = self._insufficient
-            return (), (), iter((msg,))
+            return (), (), None
 
         flat = tuple(c for group in state["relevant_chunks"].values() for c in group)
         context, citations = LegalAnswerVerifier.build_budgeted_synthesis_context(
@@ -116,7 +116,51 @@ class LangGraphAgentAdapter:
             context,
             state["query"],
         )
+        return citations, flat, prompt
+
+    def stream_complex_query(
+        self,
+        query: str,
+    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], Iterator[str]]:
+        """Resolve evidence synchronously then return verified citations plus live token stream."""
+        citations, flat, prompt = self.prepare_complex_synthesis(query)
+        if prompt is None:
+            return (), (), iter((self._insufficient,))
         return citations, flat, self._model.generate_stream(prompt)
+
+    async def stream_complex_query_async(
+        self,
+        query: str,
+    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], AsyncIterator[str]]:
+        """Resolve evidence on bounded executor then return native async LLM token stream."""
+        loop = asyncio.get_running_loop()
+        citations, flat, prompt = await loop.run_in_executor(
+            self._pool, self.prepare_complex_synthesis, query
+        )
+        if prompt is None:
+            msg = self._insufficient
+
+            async def _single() -> AsyncIterator[str]:
+                yield msg
+
+            return (), (), _single()
+
+        async_gen_fn = getattr(self._model, "generate_stream_async", None)
+        if callable(async_gen_fn):
+            return citations, flat, async_gen_fn(prompt)
+
+        sync_iter = self._model.generate_stream(prompt)
+
+        async def _bridge() -> AsyncIterator[str]:
+            try:
+                for tok in sync_iter:
+                    yield tok
+            finally:
+                close_fn = getattr(sync_iter, "close", None)
+                if callable(close_fn):
+                    close_fn()
+
+        return citations, flat, _bridge()
 
     def _build_graph(self) -> Any:
         graph: Any = StateGraph(_GraphState)

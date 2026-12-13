@@ -1,22 +1,20 @@
-"""FastAPI router serving public legal query, true SSE stream, health, readiness routes."""
+"""FastAPI router serving public legal query, native async SSE stream, health, and readiness."""
 
 import asyncio
+import contextlib
 import json
 from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict
 from pathlib import Path
-from threading import Event, Thread
 from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from traffic_law_qa.adapters.http.schemas import QueryRequestSchema, QueryResponseSchema
-from traffic_law_qa.domain.exceptions import RateLimitError
+from traffic_law_qa.domain.exceptions import RateLimitError, ValidationError
 from traffic_law_qa.ports.driving_port import QueryUseCasePort
 from traffic_law_qa.ports.security_port import RateLimiterPort
-
-_QUEUE_END = object()
 
 
 def _resolve_client_ip(request: Request, trusted_proxy_hops: int = 0) -> str:
@@ -40,7 +38,7 @@ def build_query_router(
     trusted_proxy_hops: int = 0,
     heartbeat_seconds: float = 12.0,
 ) -> APIRouter:
-    """Create public query router streaming unbuffered SSE bytes with clean cancellation."""
+    """Create public query router streaming native async SSE with zero per-request threads."""
     router = APIRouter(tags=["query"])
 
     def _enforce_rate_limit(request: Request) -> None:
@@ -102,77 +100,69 @@ def build_query_router(
     @router.post("/query/stream")
     async def post_query_stream(body: QueryRequestSchema, request: Request) -> StreamingResponse:
         _enforce_rate_limit(request)
-        cleaned_check = body.query.strip()
-        if not cleaned_check:
-            from traffic_law_qa.domain.exceptions import ValidationError
-
+        if not body.query.strip():
             raise ValidationError("Query must be non-empty within permitted length")
 
-        loop = asyncio.get_running_loop()
-        queue: asyncio.Queue[object] = asyncio.Queue(maxsize=32)
-        cancel_event = Event()
-
-        def producer() -> None:
-            gen = query_use_case.execute_stream(body.query)
-            try:
-                for item in gen:
-                    if cancel_event.is_set():
-                        break
-                    fut = asyncio.run_coroutine_threadsafe(queue.put(item), loop)
-                    while not cancel_event.is_set():
-                        try:
-                            fut.result(timeout=0.25)
-                            break
-                        except TimeoutError:
-                            continue
-            except Exception as exc:  # noqa: BLE001
-                if not cancel_event.is_set():
-                    err_ev = {
-                        "v": 1,
-                        "event": "error",
-                        "code": "stream_failure",
-                        "recoverable": True,
-                        "message": "Không thể hoàn tất luồng trả lời lúc này.",
-                    }
-                    _ = type(exc)
-                    asyncio.run_coroutine_threadsafe(queue.put(err_ev), loop)
-            finally:
-                close_fn = getattr(gen, "close", None)
-                if callable(close_fn):
-                    close_fn()
-                if not loop.is_closed():
-                    asyncio.run_coroutine_threadsafe(queue.put(_QUEUE_END), loop)
+        async def _open_event_stream() -> AsyncIterator[dict[str, object]]:
+            async_fn = getattr(query_use_case, "execute_stream_async", None)
+            if callable(async_fn):
+                async for item in async_fn(body.query):
+                    yield item
+                return
+            for item in query_use_case.execute_stream(body.query):
+                yield item
 
         async def sse_generator() -> AsyncIterator[str]:
             _record_stream("open")
-            worker = Thread(target=producer, name="sse-stream-producer", daemon=True)
-            worker.start()
             cancelled = False
+            event_iter = _open_event_stream()
+
+            async def _next_event() -> dict[str, object]:
+                return await event_iter.__anext__()
+
+            next_task: asyncio.Task[dict[str, object]] | None = None
             try:
                 while True:
                     if await request.is_disconnected():
                         cancelled = True
-                        cancel_event.set()
                         break
-                    try:
-                        nxt = await asyncio.wait_for(queue.get(), timeout=heartbeat_seconds)
-                    except TimeoutError:
+                    if next_task is None:
+                        next_task = asyncio.create_task(_next_event())
+                    done, _ = await asyncio.wait({next_task}, timeout=heartbeat_seconds)
+                    if not done:
                         yield ": heartbeat\n\n"
                         continue
-                    if nxt is _QUEUE_END:
+                    try:
+                        nxt = next_task.result()
+                    except StopAsyncIteration:
+                        next_task = None
                         break
-                    if isinstance(nxt, dict):
-                        ev_type = str(nxt.get("event", "message"))
-                        if ev_type == "error":
-                            _record_stream("error")
-                        payload = json.dumps(nxt, ensure_ascii=False)
-                        yield f"event: {ev_type}\ndata: {payload}\n\n"
+                    next_task = None
+                    ev_type = str(nxt.get("event", "message"))
+                    if ev_type == "error":
+                        _record_stream("error")
+                    payload = json.dumps(nxt, ensure_ascii=False)
+                    yield f"event: {ev_type}\ndata: {payload}\n\n"
             except asyncio.CancelledError:
                 cancelled = True
-                cancel_event.set()
                 raise
+            except Exception:  # noqa: BLE001
+                _record_stream("error")
+                err_ev = {
+                    "v": 1,
+                    "event": "error",
+                    "code": "stream_failure",
+                    "recoverable": True,
+                    "message": "Không thể hoàn tất luồng trả lời lúc này.",
+                }
+                yield f"event: error\ndata: {json.dumps(err_ev, ensure_ascii=False)}\n\n"
             finally:
-                cancel_event.set()
+                if next_task is not None and not next_task.done():
+                    next_task.cancel()
+                aclose = getattr(event_iter, "aclose", None)
+                if callable(aclose):
+                    with contextlib.suppress(Exception):
+                        await aclose()
                 if cancelled:
                     _record_stream("cancel")
                 _record_stream("close")

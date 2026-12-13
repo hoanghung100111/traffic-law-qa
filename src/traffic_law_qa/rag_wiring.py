@@ -196,7 +196,8 @@ def build_text_generator(
     settings: AppSettings,
     model_override: str | None = None,
 ) -> TextGenerationPort:
-    """Instantiate configured LiteLLM text generator supporting fallback plus self-hosted base."""
+    """Instantiate configured LiteLLM generator with async streaming and isolated fallback."""
+    from litellm import acompletion as litellm_acompletion
     from litellm import completion as litellm_completion
 
     gen = settings.inference.generation
@@ -208,6 +209,7 @@ def build_text_generator(
         temperature=gen.temperature,
         num_retries=gen.num_retries,
         completion_fn=litellm_completion,
+        acompletion_fn=litellm_acompletion,
         fallback_model=gen.fallback_model,
         api_base=gen.api_base,
     )
