@@ -48,7 +48,13 @@ class ChatUseCasePort(Protocol):
         cursor: str | None = None,
     ) -> Page[ChatMessage]: ...
 
-    def send_message(self, user_id: str, session_id: str, query: str) -> Answer: ...
+    def send_message(
+        self,
+        user_id: str,
+        session_id: str,
+        query: str,
+        idempotency_key: str | None = None,
+    ) -> Answer: ...
 
 
 class RetrievalUseCasePort(Protocol):

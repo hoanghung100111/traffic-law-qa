@@ -48,6 +48,9 @@ class StageTimings:
     retrieve_ms: float = 0.0
     generate_ms: float = 0.0
     total_ms: float = 0.0
+    ttft_ms: float = 0.0
+    tpot_ms: float = 0.0
+    output_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,9 @@ class EvalCaseSpec:
     expected_so_hieu: str = ""
     expected_phat_tu: int | None = None
     expected_phat_den: int | None = None
+    expected_points_deducted: int | None = None
+    expected_abstain: bool = False
+    category: str = "general"
 
 
 @dataclass(frozen=True)

@@ -1,8 +1,10 @@
-"""Abstract port contract recording redacted HTTP or RAG runtime telemetry."""
+"""Abstract port contract recording redacted HTTP, streaming, RAG runtime telemetry."""
 
-from typing import Protocol
+from typing import Literal, Protocol
 
 from traffic_law_qa.domain.value_objects import QueryClass, StageTimings
+
+StreamLifecycleEvent = Literal["open", "close", "cancel", "error"]
 
 
 class TelemetryPort(Protocol):

@@ -4,7 +4,7 @@ import time
 from collections import deque
 from dataclasses import dataclass
 from threading import Lock
-from typing import Protocol
+from typing import Literal, Protocol
 
 from traffic_law_qa.domain.evaluation_scorer import EvaluationScorer
 from traffic_law_qa.domain.value_objects import QueryClass, StageTimings
@@ -39,6 +39,9 @@ class WindowMetrics:
     p99_ms: float
     avg_retrieve_ms: float
     avg_generate_ms: float
+    ttft_p50_ms: float = 0.0
+    ttft_p95_ms: float = 0.0
+    avg_tpot_ms: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -51,6 +54,12 @@ class TelemetrySnapshot:
     query_class_counts: dict[str, int]
     long_window: WindowMetrics
     short_window: WindowMetrics
+    active_streams: int = 0
+    stream_cancellations: int = 0
+    stream_errors: int = 0
+    admission_rejected: int = 0
+    singleflight_coalesced: int = 0
+    ungrounded_claims: int = 0
 
 
 class TelemetryAggregator:
@@ -69,10 +78,18 @@ class TelemetryAggregator:
         self._max_events = max_events
         self._lock = Lock()
         self._http_events: deque[tuple[float, int, float]] = deque()
-        self._rag_events: deque[tuple[float, QueryClass, bool, int, float, float]] = deque()
+        self._rag_events: deque[tuple[float, QueryClass, bool, int, float, float, float, float]] = (
+            deque()
+        )
         self._total_requests = 0
         self._total_errors = 0
         self._total_rate_limited = 0
+        self._active_streams = 0
+        self._stream_cancellations = 0
+        self._stream_errors = 0
+        self._admission_rejected = 0
+        self._singleflight_coalesced = 0
+        self._ungrounded_claims = 0
         self._class_counts: dict[str, int] = {
             str(QueryClass.SIMPLE_LEGAL): 0,
             str(QueryClass.COMPLEX_LEGAL): 0,
@@ -117,9 +134,39 @@ class TelemetryAggregator:
                     citation_count,
                     timings.retrieve_ms,
                     timings.generate_ms,
+                    timings.ttft_ms,
+                    timings.tpot_ms,
                 )
             )
             self._prune_locked(ts)
+
+    def record_stream_event(self, event: Literal["open", "close", "cancel", "error"]) -> None:
+        """Track live SSE stream concurrency, client cancellations, mid-stream errors."""
+        with self._lock:
+            if event == "open":
+                self._active_streams += 1
+            elif event == "close":
+                self._active_streams = max(0, self._active_streams - 1)
+            elif event == "cancel":
+                self._stream_cancellations += 1
+            elif event == "error":
+                self._stream_errors += 1
+
+    def record_admission_rejection(self) -> None:
+        """Increment bounded queue overload rejection counter."""
+        with self._lock:
+            self._admission_rejected += 1
+
+    def record_singleflight_coalesced(self) -> None:
+        """Increment duplicate concurrent query coalescing counter."""
+        with self._lock:
+            self._singleflight_coalesced += 1
+
+    def record_verification_outcome(self, *, verified: bool) -> None:
+        """Record legal citation or numerical verification mismatches."""
+        if not verified:
+            with self._lock:
+                self._ungrounded_claims += 1
 
     def snapshot(
         self,
@@ -140,10 +187,16 @@ class TelemetryAggregator:
                 query_class_counts=dict(self._class_counts),
                 long_window=long_m,
                 short_window=short_m,
+                active_streams=self._active_streams,
+                stream_cancellations=self._stream_cancellations,
+                stream_errors=self._stream_errors,
+                admission_rejected=self._admission_rejected,
+                singleflight_coalesced=self._singleflight_coalesced,
+                ungrounded_claims=self._ungrounded_claims,
             )
 
     def render_prometheus(self, slo: SloTargetsLike, now: float | None = None) -> str:
-        """Render Prometheus text exposition format metrics without external libraries."""
+        """Render Prometheus text exposition format metrics without high-cardinality labels."""
         snap = self.snapshot(latency_threshold_ms=slo.latency_threshold_ms, now=now)
         lw = snap.long_window
         sw = snap.short_window
@@ -153,6 +206,8 @@ class TelemetryAggregator:
         zero_cit_ratio = (
             (lw.zero_citation_legal_queries / lw.legal_queries) if lw.legal_queries else 0.0
         )
+        total_rag = sum(snap.query_class_counts.values())
+        cache_ratio = (lw.cache_hits / max(1, lw.legal_queries)) if total_rag else 0.0
 
         lines = [
             "# HELP traffic_law_qa_http_requests_total Total HTTP requests processed.",
@@ -173,6 +228,31 @@ class TelemetryAggregator:
             f'traffic_law_qa_latency_ms{{quantile="0.5"}} {lw.p50_ms:.3f}',
             f'traffic_law_qa_latency_ms{{quantile="0.95"}} {lw.p95_ms:.3f}',
             f'traffic_law_qa_latency_ms{{quantile="0.99"}} {lw.p99_ms:.3f}',
+            "# HELP traffic_law_qa_ttft_ms Rolling Time-To-First-Token quantiles.",
+            "# TYPE traffic_law_qa_ttft_ms gauge",
+            f'traffic_law_qa_ttft_ms{{quantile="0.5"}} {lw.ttft_p50_ms:.3f}',
+            f'traffic_law_qa_ttft_ms{{quantile="0.95"}} {lw.ttft_p95_ms:.3f}',
+            "# HELP traffic_law_qa_tpot_ms_avg Rolling average Time-Per-Output-Token.",
+            "# TYPE traffic_law_qa_tpot_ms_avg gauge",
+            f"traffic_law_qa_tpot_ms_avg {lw.avg_tpot_ms:.3f}",
+            "# HELP traffic_law_qa_active_streams Active concurrent SSE streams.",
+            "# TYPE traffic_law_qa_active_streams gauge",
+            f"traffic_law_qa_active_streams {snap.active_streams}",
+            "# HELP traffic_law_qa_stream_cancellations_total Client stream disconnects.",
+            "# TYPE traffic_law_qa_stream_cancellations_total counter",
+            f"traffic_law_qa_stream_cancellations_total {snap.stream_cancellations}",
+            "# HELP traffic_law_qa_admission_rejected_total Overload admission rejections.",
+            "# TYPE traffic_law_qa_admission_rejected_total counter",
+            f"traffic_law_qa_admission_rejected_total {snap.admission_rejected}",
+            "# HELP traffic_law_qa_singleflight_coalesced_total Coalesced duplicate queries.",
+            "# TYPE traffic_law_qa_singleflight_coalesced_total counter",
+            f"traffic_law_qa_singleflight_coalesced_total {snap.singleflight_coalesced}",
+            "# HELP traffic_law_qa_ungrounded_claims_total Post-generation ungrounded claims.",
+            "# TYPE traffic_law_qa_ungrounded_claims_total counter",
+            f"traffic_law_qa_ungrounded_claims_total {snap.ungrounded_claims}",
+            "# HELP traffic_law_qa_cache_hit_ratio Rolling answer cache hit ratio.",
+            "# TYPE traffic_law_qa_cache_hit_ratio gauge",
+            f"traffic_law_qa_cache_hit_ratio {min(1.0, cache_ratio):.4f}",
             "# HELP traffic_law_qa_rag_zero_citation_ratio Legal queries lacking citations.",
             "# TYPE traffic_law_qa_rag_zero_citation_ratio gauge",
             f"traffic_law_qa_rag_zero_citation_ratio {zero_cit_ratio:.4f}",
@@ -204,6 +284,8 @@ class TelemetryAggregator:
         cache_hits = sum(1 for ev in rag_slice if ev[2])
         ret_vals = [ev[4] for ev in legal if ev[4] > 0.0]
         gen_vals = [ev[5] for ev in legal if ev[5] > 0.0]
+        ttft_vals = [ev[6] for ev in legal if ev[6] > 0.0]
+        tpot_vals = [ev[7] for ev in legal if ev[7] > 0.0]
 
         return WindowMetrics(
             requests=len(http_slice),
@@ -218,4 +300,7 @@ class TelemetryAggregator:
             p99_ms=EvaluationScorer.percentile(durations, 0.99) or 0.0,
             avg_retrieve_ms=round(sum(ret_vals) / len(ret_vals), 3) if ret_vals else 0.0,
             avg_generate_ms=round(sum(gen_vals) / len(gen_vals), 3) if gen_vals else 0.0,
+            ttft_p50_ms=EvaluationScorer.percentile(ttft_vals, 0.50) or 0.0,
+            ttft_p95_ms=EvaluationScorer.percentile(ttft_vals, 0.95) or 0.0,
+            avg_tpot_ms=round(sum(tpot_vals) / len(tpot_vals), 3) if tpot_vals else 0.0,
         )
