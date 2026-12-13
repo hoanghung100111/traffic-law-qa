@@ -1,0 +1,130 @@
+{
+  "commit_sha": "859cfd1b03cefa4005f01cd64098745bab4b1806",
+  "phase": "optimized_after_refactor",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.22631-SP0",
+    "provider_mode": "mocked_deterministic_240ms_decode"
+  },
+  "streaming_probe_240ms_llm": {
+    "first_delta_ttft_ms": 43.012,
+    "total_stream_ms": 246.84,
+    "ttft_to_total_ratio": 0.1743,
+    "avg_itl_ms": 40.623,
+    "tpot_ms": 40.543,
+    "output_tokens": 6,
+    "tokens_per_sec": 24.31
+  },
+  "http_tier_probe": {
+    "out_of_scope": {
+      "status": 200,
+      "client_ms": 16.077,
+      "cache_hit": false,
+      "query_class": "out_of_scope",
+      "difficulty": null
+    },
+    "easy_cold": {
+      "status": 200,
+      "client_ms": 6.162,
+      "cache_hit": false,
+      "query_class": "simple_legal",
+      "difficulty": "easy"
+    },
+    "easy_exact_cache_hit": {
+      "status": 200,
+      "client_ms": 5.641,
+      "cache_hit": true,
+      "query_class": "simple_legal",
+      "difficulty": "easy"
+    },
+    "semantic_cache_hit": {
+      "status": 200,
+      "client_ms": 4.156,
+      "cache_hit": true,
+      "query_class": "simple_legal",
+      "difficulty": "easy"
+    },
+    "diacriticless_easy": {
+      "status": 200,
+      "client_ms": 3.56,
+      "cache_hit": true,
+      "query_class": "simple_legal",
+      "difficulty": "easy"
+    },
+    "temporal_legacy_decree": {
+      "status": 200,
+      "client_ms": 6.851,
+      "cache_hit": false,
+      "query_class": "simple_legal",
+      "difficulty": "easy"
+    },
+    "medium_comparative": {
+      "status": 200,
+      "client_ms": 247.272,
+      "cache_hit": false,
+      "query_class": "complex_legal",
+      "difficulty": "medium"
+    },
+    "complex_hard": {
+      "status": 200,
+      "client_ms": 266.94,
+      "cache_hit": false,
+      "query_class": "complex_legal",
+      "difficulty": "hard"
+    }
+  },
+  "http_latency_percentiles_ms": {
+    "p50_ms": 6.162,
+    "p95_ms": 266.94,
+    "p99_ms": 266.94
+  },
+  "singleflight_stampede_20_concurrent": {
+    "concurrent_requests": 20,
+    "upstream_llm_calls": 1,
+    "coalesced_followers": 19,
+    "duplicate_work_eliminated_pct": 95.0
+  },
+  "hard_negative_semantic_cache": {
+    "total_pairs": 6,
+    "false_hits": 0,
+    "false_hit_rate": 0.0,
+    "details": [
+      {
+        "pair": "bac_tier_collision",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:tier_1_low|spd:none|cc:none|tmp:current|agg:none",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:tier_3_high|spd:none|cc:none|tmp:current|agg:none"
+      },
+      {
+        "pair": "speed_tier_collision",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:under_10|cc:none|tmp:current|agg:none",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:20_to_35|cc:none|tmp:current|agg:none"
+      },
+      {
+        "pair": "engine_cc_collision",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:under_125cc|tmp:current|agg:none",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:125cc_or_more|tmp:current|agg:none"
+      },
+      {
+        "pair": "temporal_law_collision",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:100/2019/NĐ-CP|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:none|tmp:legacy_pre_2025|agg:none",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:none|tmp:effective_2025|agg:none"
+      },
+      {
+        "pair": "accident_aggravation_collision",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:none|tmp:current|agg:none",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:none|tmp:current|agg:accident"
+      },
+      {
+        "pair": "vehicle_guard_baseline",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:none|tmp:current|agg:none",
+        "probe_partition": "v1|veh:oto|so:any|d:any|k:any|fine:1|pts:0|bac:none|spd:none|cc:none|tmp:current|agg:none"
+      }
+    ]
+  }
+}

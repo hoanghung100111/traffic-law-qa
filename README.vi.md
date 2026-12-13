@@ -10,8 +10,8 @@
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![uv](https://img.shields.io/badge/Quản_lý_gói-uv-DE5FE9)
 ![Architecture](https://img.shields.io/badge/Kiến_trúc-Hexagonal_(Ports_%26_Adapters)-0A7EA4)
-![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(95_files)-2B5B84)
-![Tests](https://img.shields.io/badge/Tests-65_passed_(83.0%25_cov)-2EA44F)
+![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(103_files)-2B5B84)
+![Tests](https://img.shields.io/badge/Tests-71_passed_(>80%25_cov)-2EA44F)
 ![Diagrams](https://img.shields.io/badge/Diagrams-cathrynlavery%2Fdiagram--design-BF4520)
 ![Cloud](https://img.shields.io/badge/Cloud-GCP_Cloud_Run_%2B_Terraform-4285F4?logo=googlecloud&logoColor=white)
 
@@ -278,6 +278,8 @@ uv run pytest --cov=traffic_law_qa --cov-fail-under=80
 - [ADR-0003: Tối ưu Độ chính xác RAG & Độ trễ Đuôi theo Nghiên cứu Khoa học](docs/decisions/0003-accuracy-and-latency-optimizations.md)
 - [ADR-0004: DataOps, Cổng Thăng cấp MLOps & Giám sát SRE/AIOps chuẩn Big Tech](docs/decisions/0004-dataops-mlops-aiops-observability.md)
 - [ADR-0005: Thác nước Suy luận Conformal 4 Tầng, DBSF + HippoRAG-2 PPR & Kiểm định Paired-Bootstrap MLOps](docs/decisions/0005-nextgen-inference-dbsf-ppr-and-conformal-mlops.md)
+- [ADR-0006: True End-to-End Streaming, Multi-Tier Distributed Guarded Caching & Kiểm định Pháp lý Xác định](docs/decisions/0006-true-streaming-guarded-distributed-cache-and-legal-verifier.md)
+- **Bộ Hồ sơ Tối ưu Production & SRE:** [Báo cáo Kiểm toán Hệ thống](docs/optimization/system-audit.md) · [Phân tích Bottleneck & Benchmark](docs/optimization/bottleneck-analysis-and-benchmarks.md) · [Chi phí Cloud/GPU & Capacity](docs/optimization/cloud-gpu-cost-and-capacity.md) · [SRE Runbooks & Hướng dẫn Rollback](docs/optimization/sre-runbooks-and-deployment.md)
 
 **Các Công trình Nghiên cứu Nền tảng được Áp dụng / Hỗ trợ:**
 - *PagedAttention / vLLM* (Kwon et al., SOSP 2023) · *RadixAttention / SGLang* (Zheng et al., NeurIPS 2024) · *EAGLE-3 Speculative Decoding* (Li et al., 2025)

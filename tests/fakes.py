@@ -1,6 +1,6 @@
 """Deterministic in-memory hexagonal container used by integration or benchmark tests."""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 
 from traffic_law_qa.adapters.cache.memory_cache_adapter import MemoryCacheAdapter
 from traffic_law_qa.adapters.http.app_factory import create_http_app
@@ -86,6 +86,13 @@ class DeterministicTextModel:
         if "[true" in prompt or "JSON array" in prompt:
             return "[true]"
         return "Tổng hợp căn cứ pháp lý từ các điều khoản truy xuất được."
+
+    def generate_stream(self, prompt: str) -> Iterator[str]:
+        text = self.generate(prompt)
+        words = text.split(" ")
+        for idx, word in enumerate(words):
+            suffix = " " if idx + 1 < len(words) else ""
+            yield f"{word}{suffix}"
 
 
 def build_test_container(

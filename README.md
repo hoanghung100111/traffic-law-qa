@@ -10,8 +10,8 @@
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![uv](https://img.shields.io/badge/Package_Manager-uv-DE5FE9)
 ![Architecture](https://img.shields.io/badge/Architecture-Hexagonal_(Ports_%26_Adapters)-0A7EA4)
-![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(95_files)-2B5B84)
-![Tests](https://img.shields.io/badge/Tests-65_passed_(83.0%25_cov)-2EA44F)
+![Mypy Strict](https://img.shields.io/badge/Mypy-strict_(103_files)-2B5B84)
+![Tests](https://img.shields.io/badge/Tests-71_passed_(>80%25_cov)-2EA44F)
 ![Diagrams](https://img.shields.io/badge/Diagrams-cathrynlavery%2Fdiagram--design-BF4520)
 ![Cloud](https://img.shields.io/badge/Cloud-GCP_Cloud_Run_%2B_Terraform-4285F4?logo=googlecloud&logoColor=white)
 
@@ -105,8 +105,9 @@ To achieve sub-110ms retrieval latency and cut upstream LLM API calls by **60%�
 5. **Tier 3 Deterministic Multi-Violation Splitter & Zero-LLM Score Grader (`9` Calls $\rightarrow$ `1` Call):**
    - `AgentWorkflowRules.split_compound_query` deterministically decomposes coordinate Vietnamese multi-violation queries (*"vừa ... vừa ..."*, *"đồng thời"*, *"kèm theo"*) in `<0.2 ms` while preserving the vehicle subject across every sub-clause (`0` Decomposer LLM calls).
    - Following the lightweight-evaluator design of *CRAG*, `LangGraphAgentAdapter` grades retrieved provisions directly via calibrated relevance scores (`score_grader_threshold = 0.35` / Cross-Encoder) in `<0.05 ms` instead of shipping 20 full-text chunks to a generative LLM boolean grader (`0` Grader LLM calls).
-6. **Real-Time SSE Token Streaming & Self-Hosted Serving Readiness:**
-   - `POST /query/stream` (`text/event-stream`) and `LiteLLMGenerationAdapter.generate_stream` stream incremental deltas (`event: metadata` $\rightarrow$ `event: delta` $\rightarrow$ `event: done`) to slash perceived Time-To-First-Token (TTFT), compatible out-of-the-box with cloud APIs and self-hosted **SGLang (`RadixAttention` + `EAGLE-3` speculative decoding)** or **vLLM (`PagedAttention`)** OpenAI-compatible endpoints.
+6. **True End-to-End Unbuffered SSE Streaming, Singleflight & Deterministic Legal Verifier:**
+   - `POST /query/stream` (`v1` SSE protocol: `progress → metadata → delta → done/error`), `stream_orchestrator.py`, and Next.js `/api/query/stream` (`ReadableStream` + UTF-8 chunk-boundary-safe `sse-client.js`) stream live upstream tokens without intermediate buffering — cutting deterministic streaming TTFT by **`94.21%`** (`742.76 ms → 43.01 ms`, `TTFT/Total` ratio `0.9999 → 0.1743`) and closing upstream sockets immediately on client disconnect.
+   - `TieredAnswerCacheAdapter` (L1 LRU + L2 Redis with `±10%` TTL jitter), `DistributedGuardedSemanticCache` (isolating vehicle, BAC tier, speed bracket, engine cc, effective year `01/01/2025`, and accident modifiers with **`0.00%`** false hits across hard negatives), `SingleflightCoalescer` (`-95%` duplicate LLM calls on 20-way cold stampedes), and `LegalAnswerVerifier` (static-prefix-first prompt ordering + post-generation citation/amount entailment guard) harden cloud and self-hosted **SGLang (`RadixAttention` + `EAGLE-3`)** / **vLLM (`PagedAttention` + `AWQ/FP8`)** deployments.
 
 ---
 
@@ -278,6 +279,8 @@ uv run pytest --cov=traffic_law_qa --cov-fail-under=80
 - [ADR-0003: Literature-Driven RAG Accuracy & Tail-Latency Optimization](docs/decisions/0003-accuracy-and-latency-optimizations.md)
 - [ADR-0004: Big-Tech Grounded DataOps, MLOps Promotion Gate, and SRE/AIOps Observability](docs/decisions/0004-dataops-mlops-aiops-observability.md)
 - [ADR-0005: Conformal 4-Tier Inference Cascade, DBSF + HippoRAG-2 PPR, and Paired-Bootstrap MLOps](docs/decisions/0005-nextgen-inference-dbsf-ppr-and-conformal-mlops.md)
+- [ADR-0006: True End-to-End Streaming, Multi-Tier Distributed Guarded Caching, and Deterministic Legal Entailment Verification](docs/decisions/0006-true-streaming-guarded-distributed-cache-and-legal-verifier.md)
+- **Production Optimization & SRE Suite:** [System Audit](docs/optimization/system-audit.md) · [Bottleneck & Benchmark Report](docs/optimization/bottleneck-analysis-and-benchmarks.md) · [Cloud/GPU Cost & Capacity](docs/optimization/cloud-gpu-cost-and-capacity.md) · [SRE Runbooks & Rollback Guide](docs/optimization/sre-runbooks-and-deployment.md)
 
 **Key Research References Implemented or Supported:**
 - *PagedAttention / vLLM* (Kwon et al., SOSP 2023) · *RadixAttention / SGLang* (Zheng et al., NeurIPS 2024) · *EAGLE-3 Speculative Decoding* (Li et al., 2025)
