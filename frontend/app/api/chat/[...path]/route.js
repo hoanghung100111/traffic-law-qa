@@ -47,8 +47,13 @@ async function forward(request, context) {
   try {
     const target = new URL(`/chat/${endpoint}`, backend);
     target.search = params.toString();
+    const outHeaders = { Authorization: authorization, 'Content-Type': 'application/json' };
+    const idemKey = request.headers.get('idempotency-key');
+    if (idemKey && /^[A-Za-z0-9._-]{1,128}$/.test(idemKey)) {
+      outHeaders['Idempotency-Key'] = idemKey;
+    }
     const response = await fetch(target, {
-      method: request.method, headers: { Authorization: authorization, 'Content-Type': 'application/json' },
+      method: request.method, headers: outHeaders,
       body, cache: 'no-store', signal: AbortSignal.timeout(65_000),
     });
     if (!response.ok) return NextResponse.json({ error: response.status === 401 ? 'Authentication required' : 'Request failed' }, { status: response.status });

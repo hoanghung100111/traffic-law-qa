@@ -21,7 +21,7 @@ variable "project_id" {
 variable "region" {
   type        = string
   default     = "asia-southeast1"
-  description = "Primary GCP deployment region"
+  description = "Primary GCP deployment region (co-located with Redis, Cloud SQL, Qdrant)"
 }
 
 variable "image_digest" {
@@ -37,25 +37,43 @@ variable "qdrant_url" {
 variable "qdrant_collection" {
   type        = string
   default     = "traffic_law_vn"
-  description = "Validated Qdrant collection name"
+  description = "Validated Qdrant collection alias"
 }
 
 variable "litellm_model" {
   type        = string
   default     = "gemini/gemini-2.0-flash-lite"
-  description = "LiteLLM model route identifier"
+  description = "Primary LiteLLM model route identifier (Hard tier)"
+}
+
+variable "litellm_medium_model" {
+  type        = string
+  default     = ""
+  description = "Optional fast LiteLLM model route for Medium comparative queries"
+}
+
+variable "litellm_fallback_model" {
+  type        = string
+  default     = ""
+  description = "Optional fallback LiteLLM model on upstream 429/503 transient failure"
+}
+
+variable "litellm_api_base" {
+  type        = string
+  default     = ""
+  description = "Optional self-hosted vLLM/SGLang OpenAI-compatible base URL"
 }
 
 variable "embedding_provider" {
   type        = string
   default     = "litellm"
-  description = "Cloud embedding provider ('litellm' or 'local_torch')"
+  description = "Cloud embedding provider ('litellm', 'fastembed', or 'local_torch')"
 }
 
 variable "reranking_enabled" {
   type        = bool
   default     = false
-  description = "Enable cross-encoder reranking stage"
+  description = "Enable confidence-gated cross-encoder reranking stage"
 }
 
 variable "google_client_id" {
@@ -67,7 +85,37 @@ variable "google_client_id" {
 variable "enable_redis" {
   type        = bool
   default     = false
-  description = "Provision Memorystore Redis cache when VPC connector is configured"
+  description = "Provision Memorystore Redis plus Direct VPC Egress private networking"
+}
+
+variable "vpc_network_name" {
+  type        = string
+  default     = "default"
+  description = "VPC network attached to Memorystore Redis and Cloud Run Direct VPC Egress"
+}
+
+variable "vpc_subnetwork_name" {
+  type        = string
+  default     = "default"
+  description = "Regional VPC subnetwork used by Cloud Run Direct VPC Egress"
+}
+
+variable "min_instance_count" {
+  type        = number
+  default     = 1
+  description = "Warm minimum Cloud Run instances balancing cold-start TTFT against idle cost"
+}
+
+variable "max_instance_count" {
+  type        = number
+  default     = 10
+  description = "Hard upper bound on Cloud Run scale-out protecting upstream quotas and budget"
+}
+
+variable "container_concurrency" {
+  type        = number
+  default     = 40
+  description = "Explicit per-instance request concurrency tuned for I/O-bound RAG streaming"
 }
 
 variable "gemini_api_key_secret_id" {
@@ -86,6 +134,17 @@ variable "database_url_secret_id" {
   type        = string
   default     = "traffic-law-database-url"
   description = "Secret Manager secret ID storing PostgreSQL DATABASE_URL"
+}
+
+variable "ops_auth_token_secret_id" {
+  type        = string
+  default     = ""
+  description = "Optional Secret Manager secret ID guarding /metrics and /ops/diagnostics"
+}
+
+data "google_compute_network" "selected" {
+  count = var.enable_redis ? 1 : 0
+  name  = var.vpc_network_name
 }
 
 resource "google_artifact_registry_repository" "repo" {
@@ -118,15 +177,23 @@ resource "google_secret_manager_secret_iam_member" "database_secret_access" {
 }
 
 resource "google_redis_instance" "cache" {
-  count          = var.enable_redis ? 1 : 0
-  name           = "traffic-law-cache"
-  tier           = "BASIC"
-  memory_size_gb = 1
-  region         = var.region
+  count              = var.enable_redis ? 1 : 0
+  name               = "traffic-law-cache"
+  tier               = "BASIC"
+  memory_size_gb     = 1
+  region             = var.region
+  authorized_network = data.google_compute_network.selected[0].id
+  connect_mode       = "DIRECT_PEERING"
+  redis_version      = "REDIS_7_0"
 }
 
 locals {
   image_uri = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.repo.repository_id}/traffic-law-qa@${var.image_digest}"
+  effective_concurrency = (
+    var.embedding_provider == "local_torch"
+    ? min(var.container_concurrency, 12)
+    : var.container_concurrency
+  )
 }
 
 resource "google_cloud_run_v2_service" "api" {
@@ -135,18 +202,32 @@ resource "google_cloud_run_v2_service" "api" {
   ingress  = "INGRESS_TRAFFIC_ALL"
 
   template {
-    service_account = google_service_account.runtime_sa.email
-    timeout         = "90s"
+    service_account                  = google_service_account.runtime_sa.email
+    timeout                          = "90s"
+    max_instance_request_concurrency = local.effective_concurrency
 
     scaling {
-      min_instance_count = 1
-      max_instance_count = 10
+      min_instance_count = var.min_instance_count
+      max_instance_count = var.max_instance_count
+    }
+
+    dynamic "vpc_access" {
+      for_each = var.enable_redis ? [1] : []
+      content {
+        egress = "PRIVATE_RANGES_ONLY"
+        network_interfaces {
+          network    = var.vpc_network_name
+          subnetwork = var.vpc_subnetwork_name
+        }
+      }
     }
 
     containers {
       image = local.image_uri
 
       resources {
+        cpu_idle          = true
+        startup_cpu_boost = true
         limits = {
           cpu    = var.embedding_provider == "local_torch" ? "2" : "1"
           memory = var.embedding_provider == "local_torch" ? "4Gi" : "1Gi"
@@ -162,8 +243,28 @@ resource "google_cloud_run_v2_service" "api" {
         value = "unified"
       }
       env {
+        name  = "MAX_CONCURRENT_REQUESTS"
+        value = tostring(local.effective_concurrency + 8)
+      }
+      env {
+        name  = "TRUSTED_PROXY_HOPS"
+        value = "1"
+      }
+      env {
         name  = "LITELLM_MODEL"
         value = var.litellm_model
+      }
+      env {
+        name  = "LITELLM_MEDIUM_MODEL"
+        value = var.litellm_medium_model
+      }
+      env {
+        name  = "LITELLM_FALLBACK_MODEL"
+        value = var.litellm_fallback_model
+      }
+      env {
+        name  = "LITELLM_API_BASE"
+        value = var.litellm_api_base
       }
       env {
         name  = "EMBEDDING_PROVIDER"
@@ -227,11 +328,11 @@ resource "google_cloud_run_v2_service" "api" {
 
       startup_probe {
         http_get {
-          path = "/health"
+          path = "/ready"
         }
-        initial_delay_seconds = 10
-        period_seconds        = 10
-        failure_threshold     = 12
+        initial_delay_seconds = 5
+        period_seconds        = 5
+        failure_threshold     = 18
       }
 
       liveness_probe {

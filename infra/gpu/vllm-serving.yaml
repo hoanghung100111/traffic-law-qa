@@ -1,0 +1,48 @@
+# Self-Hosted GPU Inference Profile — vLLM (PagedAttention + Automatic Prefix Caching + Chunked Prefill + FP8/AWQ)
+# Target Hardware: 1x NVIDIA L4 (24 GB VRAM) or 1x NVIDIA A10G (24 GB VRAM)
+# VRAM Budget (Qwen2.5-14B-Instruct-AWQ 4-bit):
+#   Weights (~8.2 GB) + KV Cache FP8 (~11.4 GB @ gpu-memory-utilization=0.90) + CUDA Graph/Activations (~2.0 GB) = ~21.6 GB / 24 GB
+# Speculative Decoding Note:
+#   Enable ngram/EAGLE draft block below ONLY for low-to-medium concurrency (<= 16 active sequences).
+#   Disable speculative decoding at high concurrency (>= 32 sequences) where target verification compute lowers batch goodput.
+
+services:
+  vllm-legal-inference:
+    image: vllm/vllm-openai:v0.7.3
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    environment:
+      - HF_HOME=/models/huggingface
+      - VLLM_ATTENTION_BACKEND=FLASH_ATTN
+    volumes:
+      - ./model-cache:/models/huggingface
+    command:
+      - "--model=Qwen/Qwen2.5-14B-Instruct-AWQ"
+      - "--quantization=awq_marlin"
+      - "--kv-cache-dtype=fp8"
+      - "--dtype=half"
+      - "--port=8080"
+      - "--max-model-len=8192"
+      - "--max-num-seqs=64"
+      - "--max-num-batched-tokens=4096"
+      - "--gpu-memory-utilization=0.90"
+      - "--enable-prefix-caching"
+      - "--enable-chunked-prefill"
+      # Optional Low-Concurrency Speculative Decoding Flag (uncomment after acceptance-rate benchmark >= 0.65):
+      # - "--speculative-model=[ngram]"
+      # - "--num-speculative-tokens=4"
+      # - "--ngram-prompt-lookup-max=4"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5

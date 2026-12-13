@@ -1,53 +1,330 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ChatWidget from './chat-widget';
+import { consumeSsePostStream } from './sse-client';
 
 const suggestions = [
   'Đi xe máy vượt đèn đỏ bị xử phạt như thế nào?',
   'Không đội mũ bảo hiểm khi đi xe máy bị phạt bao nhiêu?',
-  'Không có giấy phép lái xe máy bị xử lý ra sao?',
+  'So sánh mức phạt vượt đèn đỏ giữa xe máy và xe ô tô?',
 ];
+
+const STAGE_LABELS = {
+  retrieving: 'Đang đối chiếu điều khoản pháp lý và căn cứ liên quan…',
+  synthesizing: 'Đã xác định căn cứ, đang tổng hợp nội dung trả lời…',
+};
 
 export default function Home() {
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState(null);
+  const [stageText, setStageText] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const input = useRef(null);
+  const inputRef = useRef(null);
+  const abortRef = useRef(null);
+  const rafRef = useRef(null);
+  const textBufferRef = useRef('');
 
-  async function search(event) {
-    event.preventDefault();
-    const query = question.trim();
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  function stopGeneration() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    setLoading(false);
+    setStageText('');
+    setResult(prev => (prev ? { ...prev, interrupted: true } : prev));
+  }
+
+  async function runQuery(rawQuery) {
+    const query = rawQuery.trim();
     if (!query || loading) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    textBufferRef.current = '';
+
     setError('');
-    setResult(null);
     setLoading(true);
-    try {
-      const response = await fetch('/api/query', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query }),
+    setStageText('Đang phân tích câu hỏi và kiểm tra bộ nhớ đệm…');
+    setResult({
+      submittedQuery: query,
+      answer: '',
+      citations: [],
+      cache_hit: false,
+      query_class: '',
+      difficulty: null,
+      ttft_ms: null,
+      latency_ms: null,
+      verification_status: 'streaming',
+      interrupted: false,
+    });
+
+    const clientStartedAt = performance.now();
+    let clientFirstTokenRecorded = false;
+
+    const scheduleFlush = () => {
+      if (rafRef.current) return;
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const snapshot = textBufferRef.current;
+        setResult(prev => (prev ? { ...prev, answer: snapshot } : prev));
       });
-      if (!response.ok) throw new Error('unavailable');
-      const data = await response.json();
-      if (typeof data.answer !== 'string' || !Array.isArray(data.citations)) throw new Error('invalid');
-      setResult({ ...data, submittedQuery: query });
-    } catch {
-      setError('Chưa thể tra cứu lúc này. Vui lòng thử lại sau.');
+    };
+
+    try {
+      await consumeSsePostStream('/api/query/stream', { query }, {
+        signal: controller.signal,
+        onEvent(type, data) {
+          if (type === 'progress') {
+            setStageText(STAGE_LABELS[data.stage] || 'Đang xử lý…');
+          } else if (type === 'metadata') {
+            setResult(prev =>
+              prev
+                ? {
+                    ...prev,
+                    citations: Array.isArray(data.citations) ? data.citations : [],
+                    cache_hit: Boolean(data.cache_hit),
+                    query_class: data.query_class || '',
+                    difficulty: data.difficulty || null,
+                  }
+                : prev
+            );
+          } else if (type === 'delta' && typeof data.content === 'string') {
+            if (!clientFirstTokenRecorded) {
+              clientFirstTokenRecorded = true;
+              const clientTtft = Math.round(performance.now() - clientStartedAt);
+              setStageText('');
+              setResult(prev => (prev ? { ...prev, ttft_ms: clientTtft } : prev));
+            }
+            textBufferRef.current += data.content;
+            scheduleFlush();
+          } else if (type === 'error') {
+            setError(data.message || 'Kết nối bị gián đoạn giữa chừng.');
+            setResult(prev => (prev ? { ...prev, interrupted: true, answer: textBufferRef.current } : prev));
+          } else if (type === 'done') {
+            if (rafRef.current) {
+              cancelAnimationFrame(rafRef.current);
+              rafRef.current = null;
+            }
+            const finalText = textBufferRef.current;
+            setStageText('');
+            setResult(prev =>
+              prev
+                ? {
+                    ...prev,
+                    answer: finalText,
+                    latency_ms: typeof data.latency_ms === 'number' ? Math.round(data.latency_ms) : null,
+                    verification_status: data.verification_status || 'verified',
+                  }
+                : prev
+            );
+          }
+        },
+      });
+    } catch (failure) {
+      if (failure?.name === 'AbortError') return;
+      setStageText('');
+      const msg =
+        failure?.status === 429
+          ? 'Bạn đã gửi quá nhiều yêu cầu trong thời gian ngắn. Vui lòng thử lại sau ít giây.'
+          : 'Chưa thể tra cứu lúc này. Vui lòng thử lại.';
+      setError(msg);
+      setResult(prev => (prev && prev.answer ? { ...prev, interrupted: true } : null));
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setLoading(false);
+        setStageText('');
+      }
     }
   }
 
-  return <>
-    <header className="topbar"><div className="topbar-inner"><a className="brand" href="/" aria-label="Trang chủ tra cứu luật giao thông"><span className="brand-mark">§</span><span>Luật giao thông<small>TRA CỨU PHÁP LUẬT</small></span></a><span className="header-note">Cơ sở dữ liệu pháp lý Việt Nam</span></div></header>
-    <main className="layout"><section className="intro"><span className="eyebrow">TRA CỨU CÓ CĂN CỨ</span><h1>Hiểu quy định.<br/><em>Vững vàng trên đường.</em></h1><p>Đặt câu hỏi về giao thông đường bộ và xem các điều khoản liên quan trong cơ sở dữ liệu.</p></section>
-      <div className="workspace"><section className="search-panel" aria-labelledby="form-title"><div className="panel-heading"><div><span className="section-label">BẮT ĐẦU TỪ ĐÂY</span><h2 id="form-title">Bạn cần tìm hiểu điều gì?</h2></div><span className="icon" aria-hidden="true">✳</span></div>
-        <form onSubmit={search}><label htmlFor="question">Câu hỏi của bạn</label><textarea id="question" ref={input} value={question} onChange={event => setQuestion(event.target.value)} maxLength={2000} rows={4} required placeholder="Ví dụ: Đi xe máy không đội mũ bảo hiểm bị xử phạt như thế nào?"/><div className="form-footer"><span>Viết rõ loại phương tiện và tình huống để tìm căn cứ phù hợp.</span><button type="submit" className="primary-button" disabled={loading || !question.trim()}>{loading ? 'Đang tra cứu…' : 'Tra cứu'}</button></div></form>
-        <div className="suggestions"><span>Gợi ý câu hỏi</span><div>{suggestions.map(text => <button type="button" className="suggestion" key={text} onClick={() => { setQuestion(text); input.current?.focus(); }}>{text}</button>)}</div></div>
-      </section><aside className="side-panel"><span className="section-label">LƯU Ý KHI TRA CỨU</span><h2>Mỗi tình huống<br/>đều có chi tiết riêng.</h2><p>Mức xử lý có thể thay đổi theo phương tiện, hành vi, thời điểm và các tình tiết liên quan.</p><div className="side-divider"/><div className="side-item"><span>01</span><p><strong>Mô tả cụ thể</strong><br/>Đề cập loại xe, hành vi và thời điểm xảy ra.</p></div><div className="side-item"><span>02</span><p><strong>Kiểm tra căn cứ</strong><br/>Đối chiếu điều khoản và hiệu lực văn bản trước khi áp dụng.</p></div></aside></div>
-      <div aria-live="polite" role="status">{loading && <p className="message">Đang tìm thông tin liên quan…</p>}{error && <p className="message error">{error}</p>}</div>
-      {result && <section className="result" aria-labelledby="result-title"><div className="result-heading"><div><span className="section-label">KẾT QUẢ TRA CỨU</span><h2 id="result-title">Thông tin liên quan</h2></div><span className="result-status">{result.cache_hit ? 'Kết quả đã lưu' : 'Tra cứu mới'}</span></div><p className="result-query">{result.submittedQuery}</p><div className="answer">{result.answer}</div>{result.citations.length > 0 && <><h3>Căn cứ được dẫn</h3><ul>{result.citations.map((citation, index) => <li key={`${citation}-${index}`}>{citation}</li>)}</ul></>}</section>}
-    </main><footer><div><span>§ &nbsp; Luật giao thông</span><p>Thông tin phục vụ tra cứu. Hãy đối chiếu văn bản chính thức và hiệu lực tại thời điểm áp dụng.</p></div></footer><ChatWidget/>
-  </>;
+  function handleSubmit(event) {
+    event.preventDefault();
+    runQuery(question);
+  }
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          <a className="brand" href="/" aria-label="Trang chủ tra cứu luật giao thông">
+            <span className="brand-mark">§</span>
+            <span>
+              Luật giao thông<small>TRA CỨU PHÁP LUẬT</small>
+            </span>
+          </a>
+          <span className="header-note">Luật 35, 36/2024/QH15 · Nghị định 168/2024/NĐ-CP (Hiệu lực 01/01/2025)</span>
+        </div>
+      </header>
+      <main className="layout">
+        <section className="intro">
+          <span className="eyebrow">TRA CỨU CÓ CĂN CỨ</span>
+          <h1>
+            Hiểu quy định.<br />
+            <em>Vững vàng trên đường.</em>
+          </h1>
+          <p>Đặt câu hỏi về giao thông đường bộ và nhận phản hồi trực tuyến kèm điều khoản xác thực.</p>
+        </section>
+        <div className="workspace">
+          <section className="search-panel" aria-labelledby="form-title">
+            <div className="panel-heading">
+              <div>
+                <span className="section-label">BẮT ĐẦU TỪ ĐÂY</span>
+                <h2 id="form-title">Bạn cần tìm hiểu điều gì?</h2>
+              </div>
+              <span className="icon" aria-hidden="true">✳</span>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <label htmlFor="question">Câu hỏi của bạn</label>
+              <textarea
+                id="question"
+                ref={inputRef}
+                value={question}
+                onChange={event => setQuestion(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    runQuery(question);
+                  }
+                }}
+                maxLength={2000}
+                rows={4}
+                required
+                placeholder="Ví dụ: Đi xe máy không đội mũ bảo hiểm bị xử phạt như thế nào?"
+              />
+              <div className="form-footer">
+                <span>Viết rõ loại phương tiện và tình huống để tìm căn cứ phù hợp (Ctrl+Enter để gửi).</span>
+                <div className="action-row">
+                  {loading ? (
+                    <button type="button" className="stop-button" onClick={stopGeneration}>
+                      Dừng tạo
+                    </button>
+                  ) : (
+                    <button type="submit" className="primary-button" disabled={!question.trim()}>
+                      Tra cứu
+                    </button>
+                  )}
+                </div>
+              </div>
+            </form>
+            <div className="suggestions">
+              <span>Gợi ý câu hỏi</span>
+              <div>
+                {suggestions.map(text => (
+                  <button
+                    type="button"
+                    className="suggestion"
+                    key={text}
+                    onClick={() => {
+                      setQuestion(text);
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+          <aside className="side-panel">
+            <span className="section-label">LƯU Ý KHI TRA CỨU</span>
+            <h2>
+              Mỗi tình huống<br />
+              đều có chi tiết riêng.
+            </h2>
+            <p>Mức xử lý thay đổi theo phương tiện, nồng độ cồn, tốc độ, thời điểm và tình tiết tăng nặng.</p>
+            <div className="side-divider" />
+            <div className="side-item">
+              <span>01</span>
+              <p>
+                <strong>Mô tả cụ thể</strong>
+                <br />
+                Đề cập rõ xe máy hay ô tô, mức vi phạm và thời điểm áp dụng.
+              </p>
+            </div>
+            <div className="side-item">
+              <span>02</span>
+              <p>
+                <strong>Kiểm tra hiệu lực</strong>
+                <br />
+                Cơ sở dữ liệu áp dụng văn bản có hiệu lực từ ngày 01/01/2025.
+              </p>
+            </div>
+          </aside>
+        </div>
+
+        <div aria-live="polite" role="status">
+          {stageText && <p className="status-progress">{stageText}</p>}
+          {error && (
+            <div className="error-banner">
+              <p className="message error">{error}</p>
+              {question.trim() && !loading && (
+                <button type="button" className="retry-button" onClick={() => runQuery(question)}>
+                  Thử lại an toàn
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {result && (result.answer || result.citations.length > 0) && (
+          <section className="result" aria-labelledby="result-title">
+            <div className="result-heading">
+              <div>
+                <span className="section-label">KẾT QUẢ TRA CỨU</span>
+                <h2 id="result-title">Thông tin liên quan</h2>
+              </div>
+              <div className="result-badges">
+                {result.interrupted ? (
+                  <span className="badge-warning">Phản hồi chưa hoàn chỉnh</span>
+                ) : (
+                  <span className="result-status">
+                    {result.cache_hit ? 'Kết quả đã lưu' : loading ? 'Đang truyền trực tiếp…' : 'Đã kiểm chứng căn cứ'}
+                  </span>
+                )}
+                {result.ttft_ms !== null && (
+                  <span className="metric-pill" title="Thời gian nhận token đầu tiên tại trình duyệt">
+                    TTFT {result.ttft_ms} ms
+                  </span>
+                )}
+              </div>
+            </div>
+            <p className="result-query">{result.submittedQuery}</p>
+            <div className="answer">{result.answer}</div>
+            {result.citations.length > 0 && (
+              <details className="citations-details" open>
+                <summary>
+                  Căn cứ pháp lý xác thực ({result.citations.length}) · Hiệu lực 01/01/2025
+                </summary>
+                <ul>
+                  {result.citations.map((citation, index) => (
+                    <li key={`${citation}-${index}`}>{citation}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        )}
+      </main>
+      <footer>
+        <div>
+          <span>§ &nbsp; Luật giao thông</span>
+          <p>Thông tin phục vụ tra cứu nhanh. Hãy đối chiếu văn bản chính thức tại thời điểm áp dụng.</p>
+        </div>
+      </footer>
+      <ChatWidget />
+    </>
+  );
 }
