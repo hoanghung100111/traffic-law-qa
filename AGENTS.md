@@ -33,5 +33,6 @@ All human and AI contributors working in `traffic-law-qa` must follow these repo
 - Never claim `production validated` accuracy, latency, or GPU throughput without reproducible measurements. Always state the environment and distinguish mocked from real provider measurements.
 - Run all applicable gates before completing any change:
   - Backend: `uv lock --check`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy src`, `uv run traffic-law-qa dataops-audit`, `uv run pytest --cov=traffic_law_qa --cov-fail-under=80`
+  - Docs & Diagrams: `uv run python scripts/check_docs.py` (regenerate SVGs via `uv run python scripts/generate_diagrams_and_charts.py` whenever architecture, routing, or benchmarks change)
   - Frontend: `cd frontend && npm run build && npm run test:integration`
-- Update `README.md`, `README.vi.md`, and `docs/diagrams/` whenever runtime behavior, APIs, or deployment topology change. Report any check that could not be executed.
+- Maintain Single Source of Truth documentation: update `README.md`, `README.vi.md`, and the canonical guides under `docs/` (`architecture.md`, `optimization.md`, `evaluation.md`, `deployment.md`, `operations.md`, `development.md`) instead of creating fragmented per-iteration reports. Report any check that could not be executed.
