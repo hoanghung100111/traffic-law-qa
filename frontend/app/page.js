@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import ChatWidget from './chat-widget';
+import LegalMarkdown from './legal-markdown';
 import { consumeSsePostStream } from './sse-client';
 
 const suggestions = [
@@ -21,17 +22,30 @@ export default function Home() {
   const [stageText, setStageText] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [theme, setTheme] = useState('light');
   const inputRef = useRef(null);
   const abortRef = useRef(null);
   const rafRef = useRef(null);
   const textBufferRef = useRef('');
 
   useEffect(() => {
+    const saved = window.localStorage.getItem('tlqa-theme');
+    const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    const initial = saved || (prefersDark ? 'dark' : 'light');
+    setTheme(initial);
+    document.documentElement.setAttribute('data-theme', initial);
     return () => {
       abortRef.current?.abort();
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
+
+  function toggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    window.localStorage.setItem('tlqa-theme', next);
+  }
 
   function stopGeneration() {
     abortRef.current?.abort();
@@ -165,7 +179,17 @@ export default function Home() {
               Luật giao thông<small>TRA CỨU PHÁP LUẬT</small>
             </span>
           </a>
-          <span className="header-note">Luật 35, 36/2024/QH15 · Nghị định 168/2024/NĐ-CP (Hiệu lực 01/01/2025)</span>
+          <div className="topbar-right">
+            <span className="header-note">Luật 35, 36/2024/QH15 · Nghị định 168/2024/NĐ-CP (Hiệu lực 01/01/2025)</span>
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}
+            >
+              {theme === 'dark' ? '☀ Sáng' : '☾ Tối'}
+            </button>
+          </div>
         </div>
       </header>
       <main className="layout">
@@ -302,7 +326,9 @@ export default function Home() {
               </div>
             </div>
             <p className="result-query">{result.submittedQuery}</p>
-            <div className="answer">{result.answer}</div>
+            <div className="answer">
+              <LegalMarkdown text={result.answer} />
+            </div>
             {result.citations.length > 0 && (
               <details className="citations-details" open>
                 <summary>

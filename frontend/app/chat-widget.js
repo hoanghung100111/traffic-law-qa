@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import LegalMarkdown from './legal-markdown';
 
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -23,6 +24,8 @@ export default function ChatWidget() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [failedDraft, setFailedDraft] = useState(null);
+  const [dialog, setDialog] = useState(null);
+  const [renameInput, setRenameInput] = useState('');
 
   const request = useCallback(async (path, credentials, options = {}) => {
     const extraHeaders = options.headers || {};
@@ -196,17 +199,25 @@ export default function ChatWidget() {
     }
   }
 
-  async function renameSession() {
+  function openRenameDialog() {
+    if (!session) return;
     const current = sessions.find(item => item.id === session);
-    const title = window.prompt('Tên cuộc trò chuyện', current?.title || '');
-    if (title === null || !title.trim() || !session) return;
+    setRenameInput(current?.title || '');
+    setDialog({ type: 'rename' });
+  }
+
+  async function confirmRename(event) {
+    event.preventDefault();
+    const cleaned = renameInput.trim();
+    if (!cleaned || !session) return;
     const credentials = token;
+    setDialog(null);
     setBusy(true);
     setError('');
     try {
       const updated = await request(`sessions/${session}`, credentials, {
         method: 'PATCH',
-        body: JSON.stringify({ title: title.trim() }),
+        body: JSON.stringify({ title: cleaned }),
       });
       if (tokenRef.current === credentials) {
         setSessions(previous =>
@@ -220,10 +231,16 @@ export default function ChatWidget() {
     }
   }
 
-  async function deleteSession() {
-    if (!session || !window.confirm('Xóa cuộc trò chuyện và toàn bộ tin nhắn?')) return;
+  function openDeleteDialog() {
+    if (!session) return;
+    setDialog({ type: 'delete' });
+  }
+
+  async function confirmDelete() {
+    if (!session) return;
     const credentials = token;
     const deleted = session;
+    setDialog(null);
     setBusy(true);
     setError('');
     try {
@@ -379,10 +396,10 @@ export default function ChatWidget() {
               <div className="chat-conversation">
                 {session && (
                   <div className="chat-session-actions">
-                    <button type="button" onClick={renameSession} disabled={busy}>
+                    <button type="button" onClick={openRenameDialog} disabled={busy}>
                       Đổi tên
                     </button>
-                    <button type="button" onClick={deleteSession} disabled={busy}>
+                    <button type="button" onClick={openDeleteDialog} disabled={busy}>
                       Xóa
                     </button>
                   </div>
@@ -418,9 +435,15 @@ export default function ChatWidget() {
                   {messages.map(message => (
                     <div className={`chat-message ${message.role}`} key={message.id}>
                       <span>{message.role === 'user' ? 'Bạn' : 'Trợ lý'}</span>
-                      <p>{message.content}</p>
+                      <div className="chat-bubble">
+                        {message.role === 'assistant' ? (
+                          <LegalMarkdown text={message.content} />
+                        ) : (
+                          message.content
+                        )}
+                      </div>
                       {message.citations?.length > 0 && (
-                        <ul>
+                        <ul className="chat-cites">
                           {message.citations.map((citation, index) => (
                             <li key={`${citation}-${index}`}>{citation}</li>
                           ))}
@@ -467,6 +490,66 @@ export default function ChatWidget() {
                 </form>
                 <p className="chat-note">Đối chiếu văn bản chính thức trước khi áp dụng.</p>
               </div>
+              {dialog?.type === 'rename' && (
+                <div
+                  className="chat-dialog-backdrop"
+                  onKeyDown={e => e.key === 'Escape' && setDialog(null)}
+                >
+                  <form
+                    className="chat-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="rename-dialog-title"
+                    onSubmit={confirmRename}
+                  >
+                    <h3 id="rename-dialog-title">Đổi tên cuộc trò chuyện</h3>
+                    <label className="sr-only" htmlFor="rename-session-input">
+                      Tên cuộc trò chuyện mới
+                    </label>
+                    <input
+                      id="rename-session-input"
+                      type="text"
+                      maxLength={120}
+                      value={renameInput}
+                      onChange={e => setRenameInput(e.target.value)}
+                      autoFocus
+                      required
+                    />
+                    <div className="chat-dialog-actions">
+                      <button type="button" onClick={() => setDialog(null)}>
+                        Hủy
+                      </button>
+                      <button type="submit" className="primary-confirm" disabled={!renameInput.trim()}>
+                        Lưu tên mới
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
+              {dialog?.type === 'delete' && (
+                <div
+                  className="chat-dialog-backdrop"
+                  onKeyDown={e => e.key === 'Escape' && setDialog(null)}
+                >
+                  <div
+                    className="chat-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="delete-dialog-title"
+                  >
+                    <h3 id="delete-dialog-title">Xác nhận xóa cuộc trò chuyện</h3>
+                    <p>Toàn bộ lịch sử tin nhắn trong phiên này sẽ bị xóa vĩnh viễn.</p>
+                    <div className="chat-dialog-actions">
+                      <button type="button" onClick={() => setDialog(null)} autoFocus>
+                        Hủy
+                      </button>
+                      <button type="button" className="danger-confirm" onClick={confirmDelete}>
+                        Xóa phiên
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>
