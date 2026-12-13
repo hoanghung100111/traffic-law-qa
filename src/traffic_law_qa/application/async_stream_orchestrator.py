@@ -1,6 +1,7 @@
-"""Native async incremental SSE orchestrator eliminating thread-per-request overhead."""
+"""Native async SSE orchestrator with pre-flush legal verification & real provider usage."""
 
 import asyncio
+import re
 import time
 from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict, replace
@@ -18,9 +19,16 @@ from traffic_law_qa.domain.legal_answer_verifier import (
     LegalAnswerVerifier,
 )
 from traffic_law_qa.domain.legal_query_analyzer import AnalyzedQuery
+from traffic_law_qa.domain.model_registry import TokenUsage
 from traffic_law_qa.domain.value_objects import QueryClass, QueryDifficulty, StageTimings
 from traffic_law_qa.ports.llm_port import LegalAgentPort, TextGenerationPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
+
+_STATUTORY_CLAIM_RE = re.compile(
+    r"(?:\b\d[\d\.,]*\s*(?:đồng|triệu|nghìn|ngàn|điểm)\b|\b(?:điều|khoản)\s+\d+)",
+    re.IGNORECASE,
+)
+_SENTENCE_END_RE = re.compile(r"[.!?\n]\s*$")
 
 
 async def _aclose_safely(stream: AsyncIterator[str] | None) -> None:
@@ -28,6 +36,22 @@ async def _aclose_safely(stream: AsyncIterator[str] | None) -> None:
         aclose = getattr(stream, "aclose", None)
         if callable(aclose):
             await aclose()
+
+
+def _read_provider_usage(source_obj: Any) -> TokenUsage:
+    consume = getattr(source_obj, "consume_last_usage", None)
+    if callable(consume):
+        val = consume()
+        if isinstance(val, TokenUsage):
+            return val
+    inner_model = getattr(source_obj, "_model", None)
+    if inner_model is not None:
+        consume_inner = getattr(inner_model, "consume_last_usage", None)
+        if callable(consume_inner):
+            val = consume_inner()
+            if isinstance(val, TokenUsage):
+                return val
+    return TokenUsage(source="unavailable")
 
 
 async def stream_incremental_tokens_async(
@@ -46,8 +70,9 @@ async def stream_incremental_tokens_async(
     retrieve_ms: float,
     analyzed: AnalyzedQuery | None,
     injection_detected: bool,
+    usage_provider: Callable[[], TokenUsage] | None = None,
 ) -> AsyncIterator[dict[str, object]]:
-    """Stream native async LLM token deltas with clean upstream cancellation."""
+    """Stream verified async LLM deltas with pre-flush statutory checks & real usage accounting."""
     yield {
         "v": SSE_PROTOCOL_VERSION,
         "event": "metadata",
@@ -58,45 +83,171 @@ async def stream_incremental_tokens_async(
     }
     gen_start = time.perf_counter()
     ttft_ms = 0.0
-    token_chunks: list[str] = []
+    ttfa_verified_ms = 0.0
+    emitted_chunks: list[str] = []
+    pending_buf = ""
+    delta_count = 0
     emitted_any = False
     active_stream: AsyncIterator[str] | None = None
+    temporal = analyzed.temporal_marker if analyzed is not None else None
+
+    def _emit_verified_segment(segment: str) -> dict[str, object]:
+        nonlocal ttft_ms, ttfa_verified_ms, emitted_any, delta_count
+        now_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
+        if not emitted_any:
+            ttft_ms = now_ms
+            ttfa_verified_ms = now_ms
+            emitted_any = True
+        elif ttfa_verified_ms == 0.0:
+            ttfa_verified_ms = now_ms
+        emitted_chunks.append(segment)
+        delta_count += 1
+        return {"v": SSE_PROTOCOL_VERSION, "event": "delta", "content": segment}
 
     try:
         active_stream = token_stream_factory()
         async for delta in active_stream:
             if not delta:
                 continue
-            if not emitted_any:
-                ttft_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
-                emitted_any = True
-            token_chunks.append(delta)
-            yield {"v": SSE_PROTOCOL_VERSION, "event": "delta", "content": delta}
+            pending_buf += delta
+            has_claim = bool(_STATUTORY_CLAIM_RE.search(pending_buf))
+            if not has_claim and not any(ch.isdigit() for ch in pending_buf):
+                yield _emit_verified_segment(pending_buf)
+                pending_buf = ""
+                continue
+            if _SENTENCE_END_RE.search(pending_buf):
+                seg_report = LegalAnswerVerifier.verify_answer(
+                    pending_buf,
+                    evidence_chunks,
+                    temporal_marker=temporal,
+                    prompt_injection_detected=injection_detected,
+                )
+                if not seg_report.verified:
+                    await _aclose_safely(active_stream)
+                    active_stream = None
+                    if not emitted_any:
+                        fallback = fallback_formatter()
+                        now_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
+                        yield _emit_verified_segment(fallback.answer)
+                        usage = (
+                            usage_provider()
+                            if usage_provider is not None
+                            else TokenUsage(source="unavailable")
+                        )
+                        yield {
+                            "v": SSE_PROTOCOL_VERSION,
+                            "event": "done",
+                            "latency_ms": now_ms,
+                            "ttft_ms": ttft_ms,
+                            "ttfa_verified_ms": ttfa_verified_ms,
+                            "tpot_ms": 0.0,
+                            "delta_count": delta_count,
+                            "output_tokens": usage.completion_tokens,
+                            "usage": asdict(usage),
+                            "verification_status": "extractive_fallback",
+                            "stage_timings_ms": {
+                                "cache_ms": cache_ms,
+                                "classify_ms": classify_ms,
+                                "retrieve_ms": retrieve_ms,
+                                "generate_ms": round((time.perf_counter() - gen_start) * 1000.0, 3),
+                                "total_ms": now_ms,
+                                "ttft_ms": ttft_ms,
+                            },
+                        }
+                        return
+                    yield {
+                        "v": SSE_PROTOCOL_VERSION,
+                        "event": "error",
+                        "code": "unverified_legal_claim_blocked",
+                        "recoverable": True,
+                        "message": (
+                            "Đã chặn câu chứa số liệu/điều khoản chưa được kiểm chứng trong căn cứ."
+                        ),
+                    }
+                    return
+                yield _emit_verified_segment(pending_buf)
+                pending_buf = ""
+
+        # Flush final remaining buffer after verifying any statutory claims.
+        if pending_buf:
+            tail_report = LegalAnswerVerifier.verify_answer(
+                pending_buf,
+                evidence_chunks,
+                temporal_marker=temporal,
+                prompt_injection_detected=injection_detected,
+            )
+            if not tail_report.verified:
+                if not emitted_any:
+                    fallback = fallback_formatter()
+                    now_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
+                    yield _emit_verified_segment(fallback.answer)
+                    usage = (
+                        usage_provider()
+                        if usage_provider is not None
+                        else TokenUsage(source="unavailable")
+                    )
+                    yield {
+                        "v": SSE_PROTOCOL_VERSION,
+                        "event": "done",
+                        "latency_ms": now_ms,
+                        "ttft_ms": ttft_ms,
+                        "ttfa_verified_ms": ttfa_verified_ms,
+                        "tpot_ms": 0.0,
+                        "delta_count": delta_count,
+                        "output_tokens": usage.completion_tokens,
+                        "usage": asdict(usage),
+                        "verification_status": "extractive_fallback",
+                        "stage_timings_ms": {
+                            "cache_ms": cache_ms,
+                            "classify_ms": classify_ms,
+                            "retrieve_ms": retrieve_ms,
+                            "generate_ms": round((time.perf_counter() - gen_start) * 1000.0, 3),
+                            "total_ms": now_ms,
+                            "ttft_ms": ttft_ms,
+                        },
+                    }
+                    return
+                yield {
+                    "v": SSE_PROTOCOL_VERSION,
+                    "event": "error",
+                    "code": "unverified_legal_claim_blocked",
+                    "recoverable": True,
+                    "message": (
+                        "Đã chặn phần kết luận chứa số liệu/điều khoản chưa có trong căn cứ."
+                    ),
+                }
+                return
+            yield _emit_verified_segment(pending_buf)
+            pending_buf = ""
     except DependencyUnavailableError:
         await _aclose_safely(active_stream)
         active_stream = None
         if not emitted_any:
             fallback = fallback_formatter()
-            ttft_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
-            total_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
-            timings = StageTimings(
-                cache_ms=cache_ms,
-                classify_ms=classify_ms,
-                retrieve_ms=retrieve_ms,
-                generate_ms=round((time.perf_counter() - gen_start) * 1000.0, 3),
-                total_ms=total_ms,
-                ttft_ms=ttft_ms,
+            now_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
+            yield _emit_verified_segment(fallback.answer)
+            usage = (
+                usage_provider() if usage_provider is not None else TokenUsage(source="unavailable")
             )
-            yield {"v": SSE_PROTOCOL_VERSION, "event": "delta", "content": fallback.answer}
             yield {
                 "v": SSE_PROTOCOL_VERSION,
                 "event": "done",
-                "latency_ms": total_ms,
+                "latency_ms": now_ms,
                 "ttft_ms": ttft_ms,
+                "ttfa_verified_ms": ttfa_verified_ms,
                 "tpot_ms": 0.0,
-                "output_tokens": 1,
+                "delta_count": delta_count,
+                "output_tokens": usage.completion_tokens,
+                "usage": asdict(usage),
                 "verification_status": "extractive_fallback",
-                "stage_timings_ms": {k: float(v) for k, v in asdict(timings).items()},
+                "stage_timings_ms": {
+                    "cache_ms": cache_ms,
+                    "classify_ms": classify_ms,
+                    "retrieve_ms": retrieve_ms,
+                    "generate_ms": round((time.perf_counter() - gen_start) * 1000.0, 3),
+                    "total_ms": now_ms,
+                    "ttft_ms": ttft_ms,
+                },
             }
             return
         yield {
@@ -113,8 +264,7 @@ async def stream_incremental_tokens_async(
         await _aclose_safely(active_stream)
 
     gen_ms = round((time.perf_counter() - gen_start) * 1000.0, 3)
-    assembled = "".join(token_chunks).strip()
-    temporal = analyzed.temporal_marker if analyzed is not None else None
+    assembled = "".join(emitted_chunks).strip()
     report = LegalAnswerVerifier.verify_answer(
         assembled,
         evidence_chunks,
@@ -125,9 +275,14 @@ async def stream_incremental_tokens_async(
         yield {"v": SSE_PROTOCOL_VERSION, "event": "delta", "content": LEGACY_TEMPORAL_NOTICE}
         assembled = report.sanitized_answer
 
-    out_count = len(token_chunks)
+    usage = usage_provider() if usage_provider is not None else TokenUsage(source="unavailable")
+    real_out_tokens = usage.completion_tokens if usage.source == "provider_usage" else 0
     first_gen_ms = max(0.0, ttft_ms - (cache_ms + classify_ms + retrieve_ms))
-    tpot_ms = round(max(0.0, gen_ms - first_gen_ms) / (out_count - 1), 3) if out_count > 1 else 0.0
+    tpot_ms = (
+        round(max(0.0, gen_ms - first_gen_ms) / (real_out_tokens - 1), 3)
+        if real_out_tokens > 1
+        else 0.0
+    )
     total_ms = round((time.perf_counter() - start_total) * 1000.0, 3)
     timings = StageTimings(
         cache_ms=cache_ms,
@@ -137,7 +292,7 @@ async def stream_incremental_tokens_async(
         total_ms=total_ms,
         ttft_ms=ttft_ms,
         tpot_ms=tpot_ms,
-        output_tokens=out_count,
+        output_tokens=real_out_tokens,
     )
     final_ans = Answer(
         query=cleaned,
@@ -154,8 +309,11 @@ async def stream_incremental_tokens_async(
         "event": "done",
         "latency_ms": total_ms,
         "ttft_ms": ttft_ms,
+        "ttfa_verified_ms": ttfa_verified_ms,
         "tpot_ms": tpot_ms,
-        "output_tokens": out_count,
+        "delta_count": delta_count,
+        "output_tokens": real_out_tokens,
+        "usage": asdict(usage),
         "verification_status": report.status,
         "stage_timings_ms": {k: float(v) for k, v in asdict(timings).items()},
     }
@@ -267,6 +425,7 @@ async def dispatch_tiered_stream_async(
             retrieve_ms=retrieve_ms,
             analyzed=analyzed,
             injection_detected=injection_flag,
+            usage_provider=lambda: _read_provider_usage(synth),
         ):
             yield ev
         return
@@ -321,5 +480,6 @@ async def dispatch_tiered_stream_async(
         retrieve_ms=retrieve_ms,
         analyzed=analyzed,
         injection_detected=injection_flag,
+        usage_provider=lambda: _read_provider_usage(legal_agent),
     ):
         yield ev

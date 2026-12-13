@@ -195,8 +195,10 @@ def build_retriever_use_case(
 def build_text_generator(
     settings: AppSettings,
     model_override: str | None = None,
+    *,
+    thinking_mode: str = "disabled",
 ) -> TextGenerationPort:
-    """Instantiate configured LiteLLM generator with async streaming and isolated fallback."""
+    """Instantiate LiteLLM generator with async streaming, isolated fallback, & thinking mode."""
     from litellm import acompletion as litellm_acompletion
     from litellm import completion as litellm_completion
 
@@ -212,6 +214,7 @@ def build_text_generator(
         acompletion_fn=litellm_acompletion,
         fallback_model=gen.fallback_model,
         api_base=gen.api_base,
+        thinking_mode="enabled" if thinking_mode == "enabled" else "disabled",
     )
 
 
@@ -220,8 +223,8 @@ def build_agent_adapter(
     retriever: ChunkRetrievalPort,
     text_model: TextGenerationPort | None = None,
 ) -> LangGraphAgentAdapter:
-    """Assemble LangGraphAgentAdapter with deterministic split plus score grading."""
-    model = text_model or build_text_generator(settings)
+    """Assemble LangGraphAgentAdapter with adaptive thinking enabled for HARD queries."""
+    model = text_model or build_text_generator(settings, thinking_mode="enabled")
     ag_cfg = settings.inference.agent
     return LangGraphAgentAdapter(
         text_model=model,

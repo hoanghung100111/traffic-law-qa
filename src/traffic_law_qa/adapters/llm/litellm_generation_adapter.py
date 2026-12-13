@@ -1,22 +1,83 @@
-"""LiteLLM generation adapter with endpoint isolation, circuit breaker, and async SSE."""
+"""LiteLLM generation adapter with endpoint isolation, adaptive thinking, & real usage."""
 
 import logging
 from collections.abc import AsyncIterator, Callable, Iterator
-from typing import Any
+from typing import Any, Literal
 
 from traffic_law_qa.domain.circuit_breaker import CircuitBreaker
 from traffic_law_qa.domain.exceptions import ConfigurationError, DependencyUnavailableError
 from traffic_law_qa.domain.model_registry import (
     ModelEndpointSpec,
+    TokenUsage,
     is_retired_model,
     resolve_endpoint_spec,
 )
 
 logger = logging.getLogger(__name__)
+ThinkingMode = Literal["disabled", "enabled"]
+
+
+def _extract_usage(obj: Any) -> TokenUsage | None:
+    """Extract real provider token usage (prompt, completion, reasoning, cached) if present."""
+    usage = getattr(obj, "usage", None)
+    if usage is None and isinstance(obj, dict):
+        usage = obj.get("usage")
+    if usage is None:
+        return None
+
+    def _get_int(source: Any, *keys: str) -> int:
+        for key in keys:
+            val = source.get(key) if isinstance(source, dict) else getattr(source, key, None)
+            if isinstance(val, int) and val >= 0:
+                return val
+        return 0
+
+    prompt_tokens = _get_int(usage, "prompt_tokens", "input_tokens")
+    completion_tokens = _get_int(usage, "completion_tokens", "output_tokens")
+
+    comp_details = (
+        usage.get("completion_tokens_details")
+        if isinstance(usage, dict)
+        else getattr(usage, "completion_tokens_details", None)
+    )
+    reasoning_tokens = _get_int(usage, "reasoning_tokens")
+    if reasoning_tokens == 0 and comp_details is not None:
+        reasoning_tokens = _get_int(comp_details, "reasoning_tokens")
+
+    prompt_details = (
+        usage.get("prompt_tokens_details")
+        if isinstance(usage, dict)
+        else getattr(usage, "prompt_tokens_details", None)
+    )
+    cached_tokens = _get_int(usage, "prompt_cache_hit_tokens", "cached_tokens")
+    if cached_tokens == 0 and prompt_details is not None:
+        cached_tokens = _get_int(prompt_details, "cached_tokens")
+
+    if prompt_tokens == 0 and completion_tokens == 0 and reasoning_tokens == 0:
+        return None
+    return TokenUsage(
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        reasoning_tokens=reasoning_tokens,
+        cached_input_tokens=cached_tokens,
+        source="provider_usage",
+    )
+
+
+def _extract_delta_content(chunk: Any) -> str:
+    """Return user-visible delta content only; strictly strips internal reasoning_content."""
+    choices = getattr(chunk, "choices", None)
+    if not choices:
+        return ""
+    delta = getattr(choices[0], "delta", None)
+    if delta is None:
+        return ""
+    content = getattr(delta, "content", None)
+    return content if isinstance(content, str) and content else ""
 
 
 class LiteLLMGenerationAdapter:
-    """Executes sync completions, sync streams, or native async streams across cloud or vLLM."""
+    """Executes sync/async completions with adaptive thinking and real provider usage."""
 
     def __init__(
         self,
@@ -31,6 +92,7 @@ class LiteLLMGenerationAdapter:
         fallback_api_base: str | None = None,
         acompletion_fn: Callable[..., Any] | None = None,
         circuit_breaker: CircuitBreaker | None = None,
+        thinking_mode: ThinkingMode = "disabled",
     ) -> None:
         if not model.strip():
             raise ConfigurationError("LiteLLM model identifier cannot be empty")
@@ -54,7 +116,7 @@ class LiteLLMGenerationAdapter:
         )
         if is_retired_model(self._primary.model_id):
             logger.warning(
-                "Configured primary model %s is retired; migrate to gemini/gemini-2.5-flash-lite",
+                "Configured primary model %s is retired; migrate to deepseek/deepseek-flash",
                 self._primary.model_id,
             )
         self._temperature = temperature
@@ -62,6 +124,8 @@ class LiteLLMGenerationAdapter:
         self._completion_fn = completion_fn
         self._acompletion_fn = acompletion_fn
         self._breaker = circuit_breaker or CircuitBreaker()
+        self._thinking_mode: ThinkingMode = thinking_mode
+        self._last_usage: TokenUsage = TokenUsage(source="unavailable")
 
     @property
     def primary_spec(self) -> ModelEndpointSpec:
@@ -73,6 +137,12 @@ class LiteLLMGenerationAdapter:
         """Return resolved fallback model endpoint specification (never inherits GPU api_base)."""
         return self._fallback
 
+    def consume_last_usage(self) -> TokenUsage:
+        """Return and reset the real provider TokenUsage captured by the most recent call."""
+        usage = self._last_usage
+        self._last_usage = TokenUsage(source="unavailable")
+        return usage
+
     def _build_kwargs(
         self, spec: ModelEndpointSpec, prompt: str, *, stream: bool = False
     ) -> dict[str, Any]:
@@ -81,17 +151,30 @@ class LiteLLMGenerationAdapter:
             "messages": [{"role": "user", "content": prompt}],
             "timeout": spec.timeout_seconds,
             "max_tokens": spec.max_output_tokens,
-            "temperature": self._temperature,
             "num_retries": self._retries,
         }
+        thinking_active = spec.supports_thinking and self._thinking_mode == "enabled"
+        # DeepSeek thinking mode disallows temperature tuning; only pass temperature when safe.
+        if not (spec.provider == "deepseek" and thinking_active):
+            kwargs["temperature"] = self._temperature
+        if spec.provider == "deepseek" and spec.supports_thinking:
+            kwargs["extra_body"] = {
+                "thinking": {"type": "enabled" if thinking_active else "disabled"}
+            }
+        elif spec.provider == "dashscope" and spec.supports_thinking:
+            kwargs["extra_body"] = {"enable_thinking": thinking_active}
+
         if spec.api_base is not None:
             kwargs["api_base"] = spec.api_base
         if stream:
             kwargs["stream"] = True
+            if spec.supports_stream_usage:
+                kwargs["stream_options"] = {"include_usage": True}
         return kwargs
 
     def generate(self, prompt: str) -> str:
         """Invoke provider completion with circuit breaker and endpoint-isolated fallback."""
+        self._last_usage = TokenUsage(source="unavailable")
         if not self._breaker.allow_request():
             if self._fallback and self._fallback.model_id != self._primary.model_id:
                 return self._call_single(self._fallback, prompt)
@@ -109,6 +192,9 @@ class LiteLLMGenerationAdapter:
     def _call_single(self, spec: ModelEndpointSpec, prompt: str) -> str:
         try:
             response = self._completion_fn(**self._build_kwargs(spec, prompt, stream=False))
+            usage = _extract_usage(response)
+            if usage is not None:
+                self._last_usage = usage
             text = response.choices[0].message.content
         except Exception as exc:  # noqa: BLE001
             raise DependencyUnavailableError("LiteLLM completion request failed") from exc
@@ -118,6 +204,7 @@ class LiteLLMGenerationAdapter:
 
     def generate_stream(self, prompt: str) -> Iterator[str]:
         """Stream synchronous completion token deltas closing upstream socket on cancellation."""
+        self._last_usage = TokenUsage(source="unavailable")
         if not self._breaker.allow_request():
             if self._fallback and self._fallback.model_id != self._primary.model_id:
                 stream = self._open_stream(self._fallback, prompt)
@@ -127,8 +214,11 @@ class LiteLLMGenerationAdapter:
             stream = self._open_stream(self._primary, prompt)
         try:
             for chunk in stream:
-                delta = chunk.choices[0].delta.content
-                if isinstance(delta, str) and delta:
+                usage = _extract_usage(chunk)
+                if usage is not None:
+                    self._last_usage = usage
+                delta = _extract_delta_content(chunk)
+                if delta:
                     yield delta
             self._breaker.record_success()
         except GeneratorExit:
@@ -143,6 +233,7 @@ class LiteLLMGenerationAdapter:
 
     async def generate_stream_async(self, prompt: str) -> AsyncIterator[str]:
         """Native async token streaming via litellm.acompletion(stream=True)."""
+        self._last_usage = TokenUsage(source="unavailable")
         if self._acompletion_fn is None:
             for delta in self.generate_stream(prompt):
                 yield delta
@@ -158,8 +249,11 @@ class LiteLLMGenerationAdapter:
 
         try:
             async for chunk in stream:
-                delta = chunk.choices[0].delta.content
-                if isinstance(delta, str) and delta:
+                usage = _extract_usage(chunk)
+                if usage is not None:
+                    self._last_usage = usage
+                delta = _extract_delta_content(chunk)
+                if delta:
                     yield delta
             self._breaker.record_success()
         except Exception as exc:  # noqa: BLE001

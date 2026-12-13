@@ -1,12 +1,14 @@
-# Deployment Profile A: Managed LLM API via LiteLLM (Cloud Run Stateless Profile)
-# Status: Configured & Locally Validated (Active GA Gemini models as of late 2026)
-# Note: gemini-2.0-flash-lite was retired on June 1, 2026; replaced by gemini-2.5-flash-lite / gemini-3.1-flash-lite.
+# Deployment Profile A: Managed LLM API via LiteLLM (Cloud Run Stateless Profile — V3)
+# Status: Configured & Locally Validated (DeepSeek V4.1 Flash primary with Adaptive Thinking)
+# MEDIUM route: deepseek/deepseek-flash (thinking.type = disabled)
+# HARD route:   deepseek/deepseek-flash (thinking.type = enabled, reasoning_content stripped)
+# Fallback:     dashscope/qwen3.8-flash (isolated endpoint, api_base = None)
 
 [generation]
 provider = "litellm"
-model = "gemini/gemini-3.1-flash-lite"
-medium_model = "gemini/gemini-2.5-flash-lite"
-fallback_model = "gemini/gemini-2.5-flash-lite"
+model = "deepseek/deepseek-flash"
+medium_model = "deepseek/deepseek-flash"
+fallback_model = "dashscope/qwen3.8-flash"
 timeout_seconds = 25.0
 max_output_tokens = 1024
 max_context_tokens = 2400

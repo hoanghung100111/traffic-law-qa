@@ -16,7 +16,7 @@ def test_load_default_repository_settings() -> None:
 
     assert isinstance(settings, AppSettings)
     assert settings.server.deployment_mode == "unified"
-    assert settings.inference.generation.model == "gemini/gemini-2.5-flash-lite"
+    assert settings.inference.generation.model == "deepseek/deepseek-flash"
     assert settings.embedding.model_name == "AITeamVN/Vietnamese_Embedding"
     assert settings.retriever.collection == "traffic_law_vn"
     assert settings.cache.semantic_enabled is False
