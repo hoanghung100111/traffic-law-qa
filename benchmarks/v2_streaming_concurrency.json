@@ -1,0 +1,88 @@
+{
+  "commit_sha": "76334a94e86d1af40ae379dbf353ef32b1993c49",
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.22631-SP0",
+    "provider_mode": "mocked_async_deterministic_210ms_decode"
+  },
+  "streaming_concurrency_sweep": [
+    {
+      "concurrency": 20,
+      "streaming_singleflight": false,
+      "upstream_llm_calls": 20,
+      "duplicate_llm_reduction_pct": 0.0,
+      "extra_os_threads_spawned": 16,
+      "ttft_p50_ms": 41.89,
+      "ttft_p95_ms": 73.393,
+      "e2e_p50_ms": 262.351,
+      "e2e_p95_ms": 309.033,
+      "throughput_streams_per_sec": 63.95,
+      "est_batch_llm_cost_usd": 0.0064
+    },
+    {
+      "concurrency": 20,
+      "streaming_singleflight": true,
+      "upstream_llm_calls": 1,
+      "duplicate_llm_reduction_pct": 95.0,
+      "extra_os_threads_spawned": 1,
+      "ttft_p50_ms": 50.778,
+      "ttft_p95_ms": 52.085,
+      "e2e_p50_ms": 285.8,
+      "e2e_p95_ms": 287.173,
+      "throughput_streams_per_sec": 69.53,
+      "est_batch_llm_cost_usd": 0.00032
+    },
+    {
+      "concurrency": 50,
+      "streaming_singleflight": false,
+      "upstream_llm_calls": 50,
+      "duplicate_llm_reduction_pct": 0.0,
+      "extra_os_threads_spawned": 4,
+      "ttft_p50_ms": 52.73,
+      "ttft_p95_ms": 54.092,
+      "e2e_p50_ms": 308.594,
+      "e2e_p95_ms": 313.399,
+      "throughput_streams_per_sec": 158.64,
+      "est_batch_llm_cost_usd": 0.016
+    },
+    {
+      "concurrency": 50,
+      "streaming_singleflight": true,
+      "upstream_llm_calls": 1,
+      "duplicate_llm_reduction_pct": 98.0,
+      "extra_os_threads_spawned": 1,
+      "ttft_p50_ms": 44.189,
+      "ttft_p95_ms": 45.831,
+      "e2e_p50_ms": 280.09,
+      "e2e_p95_ms": 281.851,
+      "throughput_streams_per_sec": 176.73,
+      "est_batch_llm_cost_usd": 0.00032
+    },
+    {
+      "concurrency": 100,
+      "streaming_singleflight": false,
+      "upstream_llm_calls": 100,
+      "duplicate_llm_reduction_pct": 0.0,
+      "extra_os_threads_spawned": 4,
+      "ttft_p50_ms": 58.225,
+      "ttft_p95_ms": 97.435,
+      "e2e_p50_ms": 258.449,
+      "e2e_p95_ms": 329.171,
+      "throughput_streams_per_sec": 295.49,
+      "est_batch_llm_cost_usd": 0.032
+    },
+    {
+      "concurrency": 100,
+      "streaming_singleflight": true,
+      "upstream_llm_calls": 1,
+      "duplicate_llm_reduction_pct": 99.0,
+      "extra_os_threads_spawned": 1,
+      "ttft_p50_ms": 64.019,
+      "ttft_p95_ms": 68.123,
+      "e2e_p50_ms": 315.121,
+      "e2e_p95_ms": 319.256,
+      "throughput_streams_per_sec": 311.23,
+      "est_batch_llm_cost_usd": 0.00032
+    }
+  ]
+}

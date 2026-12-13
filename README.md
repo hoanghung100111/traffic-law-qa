@@ -51,6 +51,7 @@ Vietnamese road traffic law inquiries are sensitive to exact statutory distincti
 | **Retrieval `Recall@5` / `Grounding`** (`DBSF + Booster + PPR`) | `47.73%` / `73.86%` | **`88.64%` / `97.73%`** | **`+40.91 pts` / `+23.87 pts`** | Real `837`-chunk corpus |
 | **Streaming `TTFT`** *(240 ms 6-token decode)* | `742.76 ms` (`ratio 0.9999`) | **`43.01 ms`** (`ratio 0.1743`) | **`-94.21%` TTFT** | Local mocked stream |
 | **20-Way Cold-Miss Stampede LLM Calls** | `20` calls | **`1` call (`19` coalesced)** | **`-95.0%` duplicate calls** | `SingleflightCoalescer` |
+| **100-Way Async SSE Streaming Stampede** *(210 ms mock)* | `100` LLM calls (`97.44 ms` P95 TTFT) | **`1` LLM call (`68.12 ms` P95 TTFT, `311.23 streams/s`)** | **`-99.0%` calls · `-30.1%` P95 TTFT** | `AsyncStreamingSingleflight` |
 | **Hard-Negative Semantic Cache False Hits** *(6 statutory bracket pairs)* | `5 / 6` (`83.33%`) | **`0 / 6` (`0.00%`)** | **`100%` eliminated** | Local hard-negative suite |
 
 ---
@@ -98,7 +99,7 @@ BACKEND_URL=http://127.0.0.1:8000 npm run start
 
 - **Architecture & Decisions:** [`docs/decisions/`](docs/decisions/) (ADR-0001 through [ADR-0006](docs/decisions/0006-true-streaming-guarded-distributed-cache-and-legal-verifier.md)) · [`docs/diagrams/README.md`](docs/diagrams/README.md)
 - **System Audit & Refactoring:** [`docs/optimization/system-audit.md`](docs/optimization/system-audit.md) · [`docs/optimization/refactoring-report.md`](docs/optimization/refactoring-report.md) · [`docs/optimization/review-findings.md`](docs/optimization/review-findings.md)
-- **Benchmarks & Cloud/GPU Cost:** [`docs/optimization/bottleneck-analysis-and-benchmarks.md`](docs/optimization/bottleneck-analysis-and-benchmarks.md) · [`docs/optimization/cloud-gpu-cost-and-capacity.md`](docs/optimization/cloud-gpu-cost-and-capacity.md)
+- **Benchmarks & Cloud/GPU Cost:** [`docs/optimization/bottleneck-analysis-and-benchmarks.md`](docs/optimization/bottleneck-analysis-and-benchmarks.md) · [`docs/optimization/cloud-gpu-cost-and-capacity.md`](docs/optimization/cloud-gpu-cost-and-capacity.md) · [`docs/optimization/v2-capacity-finops-and-gpu.md`](docs/optimization/v2-capacity-finops-and-gpu.md)
 - **SRE Runbooks & Rollback:** [`docs/optimization/sre-runbooks-and-deployment.md`](docs/optimization/sre-runbooks-and-deployment.md)
 - **Jev Classification Guide:** [`docs/jev-classification.md`](docs/jev-classification.md)
 
