@@ -1,8 +1,9 @@
-"""LiteLLM text generation adapter supporting fallback models plus clean SSE streams."""
+"""LiteLLM text generation adapter with circuit breaker, fallback, and SSE streams."""
 
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from traffic_law_qa.domain.circuit_breaker import CircuitBreaker
 from traffic_law_qa.domain.exceptions import ConfigurationError, DependencyUnavailableError
 
 
@@ -19,6 +20,7 @@ class LiteLLMGenerationAdapter:
         completion_fn: Callable[..., Any],
         fallback_model: str | None = None,
         api_base: str | None = None,
+        circuit_breaker: CircuitBreaker | None = None,
     ) -> None:
         if not model.strip():
             raise ConfigurationError("LiteLLM model identifier cannot be empty")
@@ -32,12 +34,20 @@ class LiteLLMGenerationAdapter:
         self._temperature = temperature
         self._retries = num_retries
         self._completion_fn = completion_fn
+        self._breaker = circuit_breaker or CircuitBreaker()
 
     def generate(self, prompt: str) -> str:
-        """Invoke provider completion with optional fallback returning stripped text."""
+        """Invoke provider completion with circuit breaker and optional fallback."""
+        if not self._breaker.allow_request():
+            if self._fallback and self._fallback != self._model:
+                return self._call_single(self._fallback, prompt)
+            raise DependencyUnavailableError("LiteLLM circuit breaker is open")
         try:
-            return self._call_single(self._model, prompt)
+            text = self._call_single(self._model, prompt)
+            self._breaker.record_success()
+            return text
         except DependencyUnavailableError:
+            self._breaker.record_failure()
             if self._fallback and self._fallback != self._model:
                 return self._call_single(self._fallback, prompt)
             raise
@@ -64,15 +74,23 @@ class LiteLLMGenerationAdapter:
 
     def generate_stream(self, prompt: str) -> Iterator[str]:
         """Stream completion token deltas closing upstream socket on cancellation."""
-        stream = self._open_stream(self._model, prompt)
+        if not self._breaker.allow_request():
+            if self._fallback and self._fallback != self._model:
+                stream = self._open_stream(self._fallback, prompt)
+            else:
+                raise DependencyUnavailableError("LiteLLM circuit breaker is open")
+        else:
+            stream = self._open_stream(self._model, prompt)
         try:
             for chunk in stream:
                 delta = chunk.choices[0].delta.content
                 if isinstance(delta, str) and delta:
                     yield delta
+            self._breaker.record_success()
         except GeneratorExit:
             raise
         except Exception as exc:  # noqa: BLE001
+            self._breaker.record_failure()
             raise DependencyUnavailableError("LiteLLM streaming request failed") from exc
         finally:
             close_fn = getattr(stream, "close", None)
@@ -94,6 +112,7 @@ class LiteLLMGenerationAdapter:
         try:
             return self._completion_fn(**kwargs)
         except Exception as exc:  # noqa: BLE001
+            self._breaker.record_failure()
             if self._fallback and target_model != self._fallback:
                 return self._open_stream(self._fallback, prompt)
             raise DependencyUnavailableError("LiteLLM streaming open failed") from exc

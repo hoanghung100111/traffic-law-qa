@@ -28,7 +28,7 @@ l1_max_entries = 256
 l1_ttl_seconds = 300
 singleflight_enabled = true
 socket_timeout_seconds = 0.25
-semantic_enabled = true
+semantic_enabled = false
 semantic_threshold = 0.93
 
 [database]

@@ -30,15 +30,17 @@ class GuardedSemanticCache:
         similarity_threshold: float = 0.93,
         ttl_seconds: int = 86400,
         max_entries_per_partition: int = 128,
+        max_partitions: int = 1024,
         enabled: bool = True,
     ) -> None:
         self._version = version
         self._threshold = similarity_threshold
         self._ttl = ttl_seconds
         self._max_per_part = max(1, max_entries_per_partition)
+        self._max_partitions = max(1, max_partitions)
         self._enabled = enabled
         self._lock = Lock()
-        self._partitions: dict[str, OrderedDict[str, _SemanticEntry]] = {}
+        self._partitions: OrderedDict[str, OrderedDict[str, _SemanticEntry]] = OrderedDict()
 
     @property
     def enabled(self) -> bool:
@@ -106,6 +108,9 @@ class GuardedSemanticCache:
                     best_key = k
             if best_key is not None:
                 bucket.move_to_end(best_key)
+                self._partitions.move_to_end(pkey)
+            elif not bucket:
+                del self._partitions[pkey]
             return best_answer
 
     def put(
@@ -127,6 +132,9 @@ class GuardedSemanticCache:
 
         with self._lock:
             bucket = self._partitions.setdefault(pkey, OrderedDict())
+            self._partitions.move_to_end(pkey)
+            while len(self._partitions) > self._max_partitions:
+                self._partitions.popitem(last=False)
             bucket[canonical_key] = _SemanticEntry(
                 vector=norm_vec,
                 answer=answer,

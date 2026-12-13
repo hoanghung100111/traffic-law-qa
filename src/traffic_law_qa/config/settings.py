@@ -60,7 +60,7 @@ class CacheSettings(BaseModel):
     l1_ttl_seconds: int = Field(default=300, ge=5, le=86400)
     singleflight_enabled: bool = True
     socket_timeout_seconds: float = Field(default=0.25, gt=0.0, le=30.0)
-    semantic_enabled: bool = True
+    semantic_enabled: bool = False
     semantic_threshold: float = Field(default=0.93, ge=0.5, le=1.0)
 
 

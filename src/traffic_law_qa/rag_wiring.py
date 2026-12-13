@@ -1,6 +1,7 @@
 """RAG component wiring assembling embedders, structural boosters, PPR graph, agent."""
 
 import hashlib
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -39,6 +40,8 @@ from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
 from traffic_law_qa.ports.llm_port import TextGenerationPort
 from traffic_law_qa.ports.reranker_port import RerankerPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
+
+logger = logging.getLogger(__name__)
 
 
 def build_query_analyzer(settings: AppSettings) -> LegalQueryAnalyzer:
@@ -141,14 +144,25 @@ def build_retriever_use_case(
     graph: LegalReferenceGraph | None = None
     lookup: ChunkLookupPort | None = None
     graph_cfg = settings.retriever.graph_expansion
-    if graph_cfg.enabled and settings.paths.law_chunks_path.is_file():
-        corpus = JsonlCorpusLoader(
-            settings.paths.law_chunks_path,
-            settings.paths.decree_chunks_path,
-            ocr_replacements=settings.lexicon.ocr_normalizations,
-        ).load_all()
-        graph = LegalReferenceGraph.from_corpus(corpus)
-        lookup = InMemoryCorpusLookupAdapter(corpus)
+    if graph_cfg.enabled:
+        law_ok = settings.paths.law_chunks_path.is_file()
+        decree_ok = settings.paths.decree_chunks_path.is_file()
+        if law_ok and decree_ok:
+            corpus = JsonlCorpusLoader(
+                settings.paths.law_chunks_path,
+                settings.paths.decree_chunks_path,
+                ocr_replacements=settings.lexicon.ocr_normalizations,
+            ).load_all()
+            graph = LegalReferenceGraph.from_corpus(corpus)
+            lookup = InMemoryCorpusLookupAdapter(corpus)
+            logger.info("Loaded LegalReferenceGraph (%d chunks) for PPR expansion", len(corpus))
+        else:
+            logger.error(
+                "Degraded mode: graph_expansion enabled but corpus files missing "
+                "(law=%s, decree=%s); PPR and reference graph disabled",
+                law_ok,
+                decree_ok,
+            )
 
     return RetrieveChunksUseCase(
         dense_embedder=dense,
@@ -221,15 +235,27 @@ def build_agent_adapter(
     )
 
 
+def compute_corpus_digest(settings: AppSettings) -> str:
+    """Compute short deterministic SHA-256 fingerprint of active corpus artifacts."""
+    hasher = hashlib.sha256()
+    for path in (settings.paths.law_chunks_path, settings.paths.decree_chunks_path):
+        if path.is_file():
+            hasher.update(path.read_bytes())
+        else:
+            hasher.update(f"missing:{path.name}".encode())
+    return hasher.hexdigest()[:8]
+
+
 def build_cache_stack(
     settings: AppSettings,
     closers: list[Callable[[], None]],
 ) -> tuple[AnswerCachePort, GuardedSemanticCache, Any | None]:
     """Assemble versioned L1/L2 exact cache, distributed semantic cache, Redis client."""
     prompt_sig = hashlib.sha256(settings.prompts.get("synthesizer", "").encode()).hexdigest()[:8]
+    corpus_sig = compute_corpus_digest(settings)
     model_key = (
         f"{settings.embedding.model_name}:{settings.inference.generation.model}:"
-        f"{settings.retriever.collection}"
+        f"{settings.retriever.collection}:{corpus_sig}"
     )
     model_sig = hashlib.sha256(model_key.encode()).hexdigest()[:8]
     ns = f"{settings.cache.version}:{model_sig}:{prompt_sig}"

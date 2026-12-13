@@ -38,8 +38,10 @@ from traffic_law_qa.application.manage_chat import ManageChatUseCase
 from traffic_law_qa.application.retrieve_chunks import RetrieveChunksUseCase
 from traffic_law_qa.config.loader import SettingsLoader
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
+from traffic_law_qa.domain.circuit_breaker import CircuitBreaker
+from traffic_law_qa.domain.cursor_codec import CursorCodec
 from traffic_law_qa.domain.entities import Answer, RetrievedChunk
-from traffic_law_qa.domain.exceptions import DependencyUnavailableError
+from traffic_law_qa.domain.exceptions import DependencyUnavailableError, ValidationError
 from traffic_law_qa.domain.incident_diagnostician import SloPolicy
 from traffic_law_qa.domain.legal_answer_verifier import LegalAnswerVerifier
 from traffic_law_qa.domain.query_classifier import QueryClassifier
@@ -456,3 +458,27 @@ def test_ops_auth_internal_auth_admission_overload_and_fallback_model() -> None:
             statuses = list(pool.map(lambda _: client.get("/slow").status_code, range(2)))
         assert 200 in statuses and 503 in statuses
         assert telemetry.snapshot().admission_rejected >= 1
+
+
+def test_circuit_breaker_and_optional_hmac_cursor_signing() -> None:
+    breaker = CircuitBreaker(failure_threshold=2, recovery_timeout_seconds=1.0)
+    assert breaker.allow_request() is True
+    breaker.record_failure()
+    assert breaker.state == "closed"
+    breaker.record_failure()
+    assert breaker.state == "open"
+    assert breaker.allow_request() is False
+    breaker.record_success()
+    assert breaker.state == "closed"
+
+    ts = "2025-01-15T10:00:00+00:00"
+    sid = "0123456789abcdef0123456789abcdef"
+    signed = CursorCodec.encode("sessions", ts, sid, signing_secret="cursor-secret")
+    assert "." in signed
+    assert CursorCodec.decode(signed, "sessions", signing_secret="cursor-secret") == (ts, sid)
+    tampered = signed[:-1] + ("A" if signed[-1] != "A" else "B")
+    try:
+        CursorCodec.decode(tampered, "sessions", signing_secret="cursor-secret")
+        raise AssertionError("Expected tampered signed cursor to fail")
+    except ValidationError:
+        pass

@@ -19,6 +19,7 @@ def test_load_default_repository_settings() -> None:
     assert settings.inference.generation.model == "gemini/gemini-2.0-flash-lite"
     assert settings.embedding.model_name == "AITeamVN/Vietnamese_Embedding"
     assert settings.retriever.collection == "traffic_law_vn"
+    assert settings.cache.semantic_enabled is False
     assert settings.classifier.similarity_threshold == 0.5
     assert "luật giao thông" in settings.responses.out_of_scope_answer.lower()
     assert "sub_questions" in settings.prompts["decomposer"]
@@ -37,6 +38,7 @@ def test_environment_overrides_apply_cleanly() -> None:
         "QDRANT_COLLECTION": "traffic_v2",
         "CACHE_BACKEND": "memory",
         "CACHE_VERSION": "v2",
+        "SEMANTIC_CACHE_ENABLED": "true",
     }
     settings = SettingsLoader(root_dir=root, env=env).load()
 
@@ -49,6 +51,7 @@ def test_environment_overrides_apply_cleanly() -> None:
     assert settings.retriever.collection == "traffic_v2"
     assert settings.cache.backend == "memory"
     assert settings.cache.version == "v2"
+    assert settings.cache.semantic_enabled is True
 
 
 def test_postgres_backend_without_database_url_fails_fast() -> None:

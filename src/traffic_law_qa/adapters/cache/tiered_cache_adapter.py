@@ -89,10 +89,7 @@ class DistributedGuardedSemanticCache(GuardedSemanticCache):
             if not raw_items:
                 return None
             parsed = [json.loads(item) for item in raw_items if item]
-            matched = self.match_serialized_entries(vector, parsed)
-            if matched is not None:
-                super().put(matched.query, vector, analyzed, matched, now=now)
-            return matched
+            return self.match_serialized_entries(vector, parsed)
         except (redis.RedisError, ValueError, KeyError, TypeError):
             logger.warning("Distributed semantic cache lookup degraded to L1", exc_info=True)
             return None
