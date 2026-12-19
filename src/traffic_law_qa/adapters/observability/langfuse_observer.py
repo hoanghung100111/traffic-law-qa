@@ -1,8 +1,7 @@
-"""Opt-in Langfuse LLM trace observer with automatic PII redaction and graceful no-op."""
+"""Opt-in Langfuse trace observer emitting PII-redacted RAG telemetry."""
 
 import importlib
 import logging
-import os
 from typing import Any
 
 from traffic_law_qa.domain.legal_answer_verifier import LegalAnswerVerifier
@@ -11,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 class LangfuseObserverAdapter:
-    """Forwards redacted RAG traces and user feedback to Langfuse when explicitly configured."""
+    """Emits redacted RAG traces to Langfuse when credentials are injected via Settings."""
 
     def __init__(
         self,
@@ -22,9 +21,9 @@ class LangfuseObserverAdapter:
     ) -> None:
         self._client = client
         if self._client is None:
-            pub = (public_key or os.environ.get("LANGFUSE_PUBLIC_KEY", "")).strip()
-            sec = (secret_key or os.environ.get("LANGFUSE_SECRET_KEY", "")).strip()
-            base_host = (host or os.environ.get("LANGFUSE_HOST", "")).strip() or None
+            pub = (public_key or "").strip()
+            sec = (secret_key or "").strip()
+            base_host = (host or "").strip() or None
             if pub and sec:
                 try:
                     mod = importlib.import_module("langfuse")

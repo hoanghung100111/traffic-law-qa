@@ -80,6 +80,8 @@ class SettingsLoader:
         )
 
         server = dict(app_raw["server"])
+        if self._env.get("APP_ENV"):
+            server["app_env"] = self._env["APP_ENV"].strip().lower()
         if "HOST" in self._env:
             server["host"] = self._env["HOST"]
         if "PORT" in self._env:
@@ -210,6 +212,11 @@ class SettingsLoader:
                 "eval_gate": eval_gate_raw,
                 "ops": ops_raw,
                 "ocr": ocr_raw,
+                "observability": {
+                    "langfuse_public_key": self._env.get("LANGFUSE_PUBLIC_KEY") or None,
+                    "langfuse_secret_key": self._env.get("LANGFUSE_SECRET_KEY") or None,
+                    "langfuse_host": self._env.get("LANGFUSE_HOST") or None,
+                },
                 "ocr_prompt": ocr_prompt,
                 "prompts": prompts,
             }

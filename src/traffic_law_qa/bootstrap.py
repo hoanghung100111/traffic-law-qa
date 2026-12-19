@@ -1,7 +1,6 @@
 """Single composition root wiring HTTP application containers across roles."""
 
 import logging
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -252,8 +251,12 @@ def build_production_container(
             "qdrant_ok": qdrant_ok,
         }
 
-    is_production = os.environ.get("APP_ENV", "").strip().lower() == "production"
-    langfuse_observer = LangfuseObserverAdapter()
+    is_production = settings.server.app_env == "production"
+    langfuse_observer = LangfuseObserverAdapter(
+        public_key=settings.observability.langfuse_public_key,
+        secret_key=settings.observability.langfuse_secret_key,
+        host=settings.observability.langfuse_host,
+    )
     closers.append(langfuse_observer.flush)
     routers = [
         build_query_router(
