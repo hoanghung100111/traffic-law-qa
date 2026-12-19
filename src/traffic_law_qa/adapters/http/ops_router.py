@@ -16,14 +16,17 @@ def build_ops_router(
     telemetry: TelemetryAggregator,
     slo_policy: SloPolicy,
     ops_auth_token: str | None = None,
+    require_auth: bool = False,
 ) -> APIRouter:
-    """Create operational observability router guarded by optional bearer secret."""
+    """Create operational observability router guarded by bearer secret (fail-closed in prod)."""
     router = APIRouter(tags=["observability"])
     diagnostician = IncidentDiagnostician(slo_policy)
     expected = (ops_auth_token or "").strip()
 
     def _require_ops_access(request: Request) -> None:
         if not expected:
+            if require_auth:
+                raise AuthenticationError("Observability bearer token is not configured")
             return
         auth = request.headers.get("authorization", "")
         prefix = "Bearer "

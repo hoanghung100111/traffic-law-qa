@@ -19,6 +19,7 @@ class ServerSettings(BaseModel):
     """HTTP server binding plus bounded admission concurrency settings."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+    app_env: Literal["development", "staging", "production"] = "development"
     host: str = Field(min_length=1)
     port: int = Field(ge=1, le=65535)
     deployment_mode: Literal["unified", "distributed"] = "unified"
@@ -241,6 +242,17 @@ class ResponseTemplatesSettings(BaseModel):
     no_chunks_answer: str = Field(min_length=1)
     insufficient_evidence_answer: str = Field(min_length=1)
     default_session_title: str = Field(min_length=1, max_length=120)
+    legacy_temporal_notice: str = Field(default="")
+    prompt_isolation_guardrail: str = Field(default="")
+
+
+class ObservabilitySettings(BaseModel):
+    """Externalized tracing credentials for opt-in Langfuse observability."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str | None = None
 
 
 class EvalGateSettings(BaseModel):
@@ -271,6 +283,7 @@ class AppSettings(BaseModel):
     eval_gate: EvalGateSettings
     ops: OpsSettings = Field(default_factory=OpsSettings)
     ocr: OcrSettings = Field(default_factory=OcrSettings)
+    observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
     ocr_prompt: str = ""
     prompts: dict[str, str]
 
@@ -286,6 +299,7 @@ __all__ = [
     "GenerationSettings",
     "InferenceSettings",
     "MlOpsGateSettings",
+    "ObservabilitySettings",
     "OcrSettings",
     "OpsSettings",
     "RetrieverSettings",

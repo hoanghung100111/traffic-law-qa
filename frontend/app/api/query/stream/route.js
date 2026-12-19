@@ -51,6 +51,10 @@ export async function POST(request) {
     if (reqId && /^[A-Za-z0-9._-]{1,128}$/.test(reqId)) {
       reqHeaders['X-Request-Id'] = reqId;
     }
+    const forwardedFor = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip');
+    if (forwardedFor && /^[0-9a-fA-F:.,\s]{1,128}$/.test(forwardedFor)) {
+      reqHeaders['X-Forwarded-For'] = forwardedFor.trim();
+    }
 
     const upstream = await fetch(new URL('/query/stream', backend), {
       method: 'POST',

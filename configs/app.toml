@@ -1,4 +1,5 @@
 [server]
+app_env = "development"
 host = "0.0.0.0"
 port = 8000
 deployment_mode = "unified"

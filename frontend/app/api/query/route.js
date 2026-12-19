@@ -17,8 +17,17 @@ export async function POST(request) {
   const backend = process.env.BACKEND_URL;
   if (!backend) return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
   try {
+    const reqHeaders = { 'Content-Type': 'application/json' };
+    const reqId = request.headers.get('x-request-id');
+    if (reqId && /^[A-Za-z0-9._-]{1,128}$/.test(reqId)) {
+      reqHeaders['X-Request-Id'] = reqId;
+    }
+    const forwardedFor = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip');
+    if (forwardedFor && /^[0-9a-fA-F:.,\s]{1,128}$/.test(forwardedFor)) {
+      reqHeaders['X-Forwarded-For'] = forwardedFor.trim();
+    }
     const response = await fetch(new URL('/query', backend), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: reqHeaders,
       body: JSON.stringify({ query: payload.query.trim() }), cache: 'no-store',
       signal: AbortSignal.timeout(65_000),
     });

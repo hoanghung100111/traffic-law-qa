@@ -9,6 +9,9 @@ cp .env.example .env
 
 # Install frontend dependencies
 cd frontend && npm ci
+
+# Or launch the full stack (Qdrant + Redis + Postgres + Backend + Frontend) in one command:
+docker compose up --build
 ```
 
 ---

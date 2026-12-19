@@ -14,6 +14,15 @@ class QueryRequestSchema(BaseModel):
     query: str = Field(max_length=2000)
 
 
+class FeedbackRequestSchema(BaseModel):
+    """Inbound payload for user answer quality feedback (thumbs up/down + optional reason)."""
+
+    model_config = ConfigDict(extra="forbid")
+    rating: Literal["up", "down"]
+    reason: Literal["wrong_fine", "wrong_citation", "outdated", "incomplete", "other"] | None = None
+    query_preview: str = Field(default="", max_length=200)
+
+
 class QueryResponseSchema(BaseModel):
     """Outbound payload containing grounded legal answer, citations, stage latency."""
 
