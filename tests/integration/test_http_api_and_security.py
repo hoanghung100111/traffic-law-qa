@@ -73,6 +73,17 @@ def test_query_endpoint_returns_citations_latency_and_security_headers(tmp_path:
         ret = client.post("/retrieve", json={"query": "vượt đèn đỏ", "top_k": 2})
         assert ret.status_code == 200 and len(ret.json()["results"]) == 1
 
+        fb = client.post(
+            "/feedback",
+            json={
+                "rating": "down",
+                "reason": "wrong_fine",
+                "query_preview": "SĐT 0912345678 vượt đèn đỏ",
+            },
+        )
+        assert fb.status_code == 202
+        assert fb.json()["status"] == "recorded"
+
         ag = client.post("/run", json={"query": "vừa say rượu vừa vượt đèn đỏ"})
         assert ag.status_code == 200 and len(ag.json()["citations"]) == 1
 

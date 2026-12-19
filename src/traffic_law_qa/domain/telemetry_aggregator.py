@@ -60,6 +60,8 @@ class TelemetrySnapshot:
     admission_rejected: int = 0
     singleflight_coalesced: int = 0
     ungrounded_claims: int = 0
+    feedback_positive: int = 0
+    feedback_negative: int = 0
 
 
 class TelemetryAggregator:
@@ -90,6 +92,8 @@ class TelemetryAggregator:
         self._admission_rejected = 0
         self._singleflight_coalesced = 0
         self._ungrounded_claims = 0
+        self._feedback_positive = 0
+        self._feedback_negative = 0
         self._class_counts: dict[str, int] = {
             str(QueryClass.SIMPLE_LEGAL): 0,
             str(QueryClass.COMPLEX_LEGAL): 0,
@@ -168,6 +172,14 @@ class TelemetryAggregator:
             with self._lock:
                 self._ungrounded_claims += 1
 
+    def record_feedback(self, *, rating: Literal["up", "down"]) -> None:
+        """Record user thumbs-up or thumbs-down quality feedback."""
+        with self._lock:
+            if rating == "up":
+                self._feedback_positive += 1
+            else:
+                self._feedback_negative += 1
+
     def snapshot(
         self,
         latency_threshold_ms: float | None = None,
@@ -193,6 +205,8 @@ class TelemetryAggregator:
                 admission_rejected=self._admission_rejected,
                 singleflight_coalesced=self._singleflight_coalesced,
                 ungrounded_claims=self._ungrounded_claims,
+                feedback_positive=self._feedback_positive,
+                feedback_negative=self._feedback_negative,
             )
 
     def render_prometheus(self, slo: SloTargetsLike, now: float | None = None) -> str:
@@ -250,6 +264,10 @@ class TelemetryAggregator:
             "# HELP traffic_law_qa_ungrounded_claims_total Post-generation ungrounded claims.",
             "# TYPE traffic_law_qa_ungrounded_claims_total counter",
             f"traffic_law_qa_ungrounded_claims_total {snap.ungrounded_claims}",
+            "# HELP traffic_law_qa_feedback_total User answer quality feedback counts.",
+            "# TYPE traffic_law_qa_feedback_total counter",
+            f'traffic_law_qa_feedback_total{{rating="up"}} {snap.feedback_positive}',
+            f'traffic_law_qa_feedback_total{{rating="down"}} {snap.feedback_negative}',
             "# HELP traffic_law_qa_cache_hit_ratio Rolling answer cache hit ratio.",
             "# TYPE traffic_law_qa_cache_hit_ratio gauge",
             f"traffic_law_qa_cache_hit_ratio {min(1.0, cache_ratio):.4f}",

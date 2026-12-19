@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from dataclasses import asdict
 from pathlib import Path
@@ -11,10 +12,17 @@ from typing import Any
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
-from traffic_law_qa.adapters.http.schemas import QueryRequestSchema, QueryResponseSchema
+from traffic_law_qa.adapters.http.schemas import (
+    FeedbackRequestSchema,
+    QueryRequestSchema,
+    QueryResponseSchema,
+)
 from traffic_law_qa.domain.exceptions import RateLimitError, ValidationError
+from traffic_law_qa.domain.legal_answer_verifier import LegalAnswerVerifier
 from traffic_law_qa.ports.driving_port import QueryUseCasePort
 from traffic_law_qa.ports.security_port import RateLimiterPort
+
+logger = logging.getLogger("traffic_law_qa.feedback")
 
 
 def _resolve_client_ip(request: Request, trusted_proxy_hops: int = 0) -> str:
@@ -78,6 +86,31 @@ def build_query_router(
         return JSONResponse(
             status_code=200 if is_ready else 503,
             content={"status": "ready" if is_ready else "degraded", "checks": report},
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @router.post("/feedback")
+    def post_feedback(body: FeedbackRequestSchema, request: Request) -> JSONResponse:
+        _enforce_rate_limit(request)
+        record_fn = getattr(telemetry, "record_feedback", None)
+        if callable(record_fn):
+            record_fn(rating=body.rating)
+        safe_preview = LegalAnswerVerifier.redact_pii(body.query_preview.strip())[:160]
+        logger.info(
+            json.dumps(
+                {
+                    "event": "user_feedback",
+                    "rating": body.rating,
+                    "reason": body.reason,
+                    "query_preview": safe_preview,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        )
+        return JSONResponse(
+            status_code=202,
+            content={"status": "recorded", "rating": body.rating},
             headers={"Cache-Control": "no-store"},
         )
 
