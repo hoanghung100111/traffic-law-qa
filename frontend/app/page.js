@@ -23,7 +23,11 @@ export default function Home() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [theme, setTheme] = useState('light');
+  const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  const [activeCitation, setActiveCitation] = useState('');
   const inputRef = useRef(null);
+  const citationsRef = useRef(null);
   const abortRef = useRef(null);
   const rafRef = useRef(null);
   const textBufferRef = useRef('');
@@ -69,6 +73,9 @@ export default function Home() {
     textBufferRef.current = '';
 
     setError('');
+    setCopied(false);
+    setFeedback(null);
+    setActiveCitation('');
     setLoading(true);
     setStageText('Đang phân tích câu hỏi và kiểm tra bộ nhớ đệm…');
     setResult({
@@ -327,17 +334,74 @@ export default function Home() {
             </div>
             <p className="result-query">{result.submittedQuery}</p>
             <div className="answer">
-              <LegalMarkdown text={result.answer} />
+              <LegalMarkdown
+                text={result.answer}
+                onCitationClick={chip => {
+                  setActiveCitation(chip);
+                  citationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }}
+              />
             </div>
+            {!loading && result.answer && (
+              <div className="answer-toolbar" role="toolbar" aria-label="Thao tác với câu trả lời">
+                <button
+                  type="button"
+                  className="toolbar-btn"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard?.writeText(result.answer);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    } catch {}
+                  }}
+                >
+                  {copied ? '✓ Đã sao chép' : 'Sao chép'}
+                </button>
+                <button
+                  type="button"
+                  className="toolbar-btn"
+                  onClick={() => runQuery(result.submittedQuery)}
+                >
+                  ↻ Tạo lại
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-btn${feedback === 'up' ? ' toolbar-btn-active' : ''}`}
+                  onClick={() => setFeedback('up')}
+                  aria-pressed={feedback === 'up'}
+                >
+                  👍 Hữu ích
+                </button>
+                <button
+                  type="button"
+                  className={`toolbar-btn${feedback === 'down' ? ' toolbar-btn-active' : ''}`}
+                  onClick={() => setFeedback('down')}
+                  aria-pressed={feedback === 'down'}
+                >
+                  👎 Chưa chính xác
+                </button>
+                {feedback && <span className="toolbar-note">Đã ghi nhận phản hồi.</span>}
+              </div>
+            )}
             {result.citations.length > 0 && (
-              <details className="citations-details" open>
+              <details className="citations-details" open ref={citationsRef}>
                 <summary>
                   Căn cứ pháp lý xác thực ({result.citations.length}) · Hiệu lực 01/01/2025
                 </summary>
                 <ul>
-                  {result.citations.map((citation, index) => (
-                    <li key={`${citation}-${index}`}>{citation}</li>
-                  ))}
+                  {result.citations.map((citation, index) => {
+                    const highlighted =
+                      activeCitation &&
+                      citation.toLowerCase().includes(activeCitation.toLowerCase());
+                    return (
+                      <li
+                        key={`${citation}-${index}`}
+                        className={highlighted ? 'citation-highlighted' : undefined}
+                      >
+                        {citation}
+                      </li>
+                    );
+                  })}
                 </ul>
               </details>
             )}
