@@ -15,9 +15,10 @@
 
 ## 2. Observability & SLOs
 
-- **Prometheus `/metrics`:** Exposes request rate, error rate, active SSE streams, stream cancellations, cache hit/miss counters, and stage latency histograms (`cache_ms`, `classify_ms`, `retrieve_ms`, `generate_ms`, `ttft_ms`, `tpot_ms`). Avoids high-cardinality labels (`user_id`, raw query text).
+- **Prometheus `/metrics`:** Exposes request rate, error rate, active SSE streams, stream cancellations, cache hit/miss counters, user quality feedback (`traffic_law_qa_feedback_total{rating="up"|"down"}` via `POST /feedback`), and stage latency histograms (`cache_ms`, `classify_ms`, `retrieve_ms`, `generate_ms`, `ttft_ms`, `tpot_ms`). Avoids high-cardinality labels (`user_id`, raw query text). In `APP_ENV=production`, `/metrics` and `/ops/diagnostics` fail closed (`401`) unless `OPS_AUTH_TOKEN` is configured, and `/docs`/`/openapi.json` are disabled.
+- **Opt-in Langfuse Tracing:** Set `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` (and optional `LANGFUSE_HOST`) to emit PII-redacted per-request RAG traces via `LangfuseObserverAdapter` (graceful no-op when unset).
 - **Readiness (`GET /ready`) vs Liveness (`GET /health`):** `/ready` verifies bundled corpus availability and Qdrant reachability; `/health` confirms process liveness.
-- **Correlation IDs:** `SecurityTelemetryMiddleware` propagates `X-Request-ID` across FastAPI logs and responses.
+- **Correlation IDs & Chunked Limits:** `SecurityTelemetryMiddleware` propagates `X-Request-ID`, enforces `16 KiB` body limits across both `Content-Length` and `Transfer-Encoding: chunked` requests, and scrubs Vietnamese PII (CCCD, phone, license plate, email) before outbound LLM prompts.
 
 ---
 
