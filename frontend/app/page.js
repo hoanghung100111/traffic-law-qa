@@ -16,6 +16,20 @@ const STAGE_LABELS = {
   synthesizing: 'Đã xác định căn cứ, đang tổng hợp nội dung trả lời…',
 };
 
+const PIPELINE_STEPS = [
+  { id: 'classify', label: '01 Phân tích' },
+  { id: 'retrieving', label: '02 Truy xuất 837 điều khoản' },
+  { id: 'synthesizing', label: '03 Kiểm chứng căn cứ' },
+  { id: 'streaming', label: '04 Trả lời trực tiếp' },
+];
+
+const FEEDBACK_REASONS = [
+  { id: 'wrong_fine', label: 'Sai mức phạt' },
+  { id: 'wrong_citation', label: 'Sai điều khoản' },
+  { id: 'outdated', label: 'Văn bản cũ' },
+  { id: 'incomplete', label: 'Thiếu chi tiết' },
+];
+
 export default function Home() {
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState(null);
@@ -25,6 +39,8 @@ export default function Home() {
   const [theme, setTheme] = useState('light');
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const [feedbackReasonOpen, setFeedbackReasonOpen] = useState(false);
+  const [pipelineStage, setPipelineStage] = useState('');
   const [activeCitation, setActiveCitation] = useState('');
   const inputRef = useRef(null);
   const citationsRef = useRef(null);
@@ -75,7 +91,9 @@ export default function Home() {
     setError('');
     setCopied(false);
     setFeedback(null);
+    setFeedbackReasonOpen(false);
     setActiveCitation('');
+    setPipelineStage('classify');
     setLoading(true);
     setStageText('Đang phân tích câu hỏi và kiểm tra bộ nhớ đệm…');
     setResult({
@@ -108,8 +126,10 @@ export default function Home() {
         signal: controller.signal,
         onEvent(type, data) {
           if (type === 'progress') {
+            setPipelineStage(data.stage || 'retrieving');
             setStageText(STAGE_LABELS[data.stage] || 'Đang xử lý…');
           } else if (type === 'metadata') {
+            setPipelineStage('synthesizing');
             setResult(prev =>
               prev
                 ? {
@@ -125,6 +145,7 @@ export default function Home() {
             if (!clientFirstTokenRecorded) {
               clientFirstTokenRecorded = true;
               const clientTtft = Math.round(performance.now() - clientStartedAt);
+              setPipelineStage('streaming');
               setStageText('');
               setResult(prev => (prev ? { ...prev, ttft_ms: clientTtft } : prev));
             }
@@ -167,8 +188,25 @@ export default function Home() {
         abortRef.current = null;
         setLoading(false);
         setStageText('');
+        setPipelineStage('');
       }
     }
+  }
+
+  async function submitFeedback(rating, reason = null) {
+    setFeedback(rating);
+    if (rating === 'up' || reason) setFeedbackReasonOpen(false);
+    try {
+      await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rating,
+          reason,
+          query_preview: (result?.submittedQuery || '').slice(0, 200),
+        }),
+      });
+    } catch {}
   }
 
   function handleSubmit(event) {
@@ -297,6 +335,25 @@ export default function Home() {
         </div>
 
         <div aria-live="polite" role="status">
+          {loading && pipelineStage && (
+            <div className="pipeline-stepper" aria-label="Tiến trình xử lý RAG">
+              {PIPELINE_STEPS.map((step, idx) => {
+                const activeIdx = PIPELINE_STEPS.findIndex(s => s.id === pipelineStage);
+                const stateClass =
+                  idx < activeIdx
+                    ? 'step-pill step-pill-done'
+                    : idx === activeIdx
+                      ? 'step-pill step-pill-active'
+                      : 'step-pill';
+                return (
+                  <span key={step.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <span className={stateClass}>{step.label}</span>
+                    {idx < PIPELINE_STEPS.length - 1 && <span className="step-sep">→</span>}
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {stageText && <p className="status-progress">{stageText}</p>}
           {error && (
             <div className="error-banner">
@@ -341,6 +398,7 @@ export default function Home() {
                   citationsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }}
               />
+              {loading && result.answer && <span className="streaming-cursor" aria-hidden="true" />}
             </div>
             {!loading && result.answer && (
               <div className="answer-toolbar" role="toolbar" aria-label="Thao tác với câu trả lời">
@@ -367,7 +425,7 @@ export default function Home() {
                 <button
                   type="button"
                   className={`toolbar-btn${feedback === 'up' ? ' toolbar-btn-active' : ''}`}
-                  onClick={() => setFeedback('up')}
+                  onClick={() => submitFeedback('up')}
                   aria-pressed={feedback === 'up'}
                 >
                   👍 Hữu ích
@@ -375,12 +433,32 @@ export default function Home() {
                 <button
                   type="button"
                   className={`toolbar-btn${feedback === 'down' ? ' toolbar-btn-active' : ''}`}
-                  onClick={() => setFeedback('down')}
+                  onClick={() => {
+                    setFeedback('down');
+                    setFeedbackReasonOpen(true);
+                  }}
                   aria-pressed={feedback === 'down'}
                 >
                   👎 Chưa chính xác
                 </button>
-                {feedback && <span className="toolbar-note">Đã ghi nhận phản hồi.</span>}
+                {feedback && !feedbackReasonOpen && (
+                  <span className="toolbar-note">Đã ghi nhận phản hồi vào hệ thống đánh giá.</span>
+                )}
+                {feedbackReasonOpen && (
+                  <div className="feedback-reasons">
+                    <span>Vấn đề gặp phải:</span>
+                    {FEEDBACK_REASONS.map(r => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        className="toolbar-btn"
+                        onClick={() => submitFeedback('down', r.id)}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
             {result.citations.length > 0 && (
