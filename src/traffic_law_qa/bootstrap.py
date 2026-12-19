@@ -24,6 +24,7 @@ from traffic_law_qa.adapters.llm.http_downstream_adapters import (
     HttpLegalAgentAdapter,
 )
 from traffic_law_qa.adapters.llm.jev_classifier_adapter import JevClassifierAdapter
+from traffic_law_qa.adapters.observability.langfuse_observer import LangfuseObserverAdapter
 from traffic_law_qa.adapters.persistence.postgres_chat_repository import PostgresChatRepository
 from traffic_law_qa.adapters.persistence.sqlite_chat_repository import SqliteChatRepository
 from traffic_law_qa.adapters.security.google_service_auth import build_internal_http_auth
@@ -252,6 +253,8 @@ def build_production_container(
         }
 
     is_production = os.environ.get("APP_ENV", "").strip().lower() == "production"
+    langfuse_observer = LangfuseObserverAdapter()
+    closers.append(langfuse_observer.flush)
     routers = [
         build_query_router(
             query_use_case=answer_uc,
@@ -263,6 +266,7 @@ def build_production_container(
             telemetry=telemetry,
             trusted_proxy_hops=settings.security.trusted_proxy_hops,
             heartbeat_seconds=settings.server.sse_heartbeat_seconds,
+            trace_observer=langfuse_observer,
         ),
         build_chat_router(
             chat_use_case=chat_uc,

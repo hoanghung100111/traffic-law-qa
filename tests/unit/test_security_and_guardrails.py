@@ -175,3 +175,35 @@ def test_langfuse_observer_noop_and_redacted_trace_emission() -> None:
     assert len(recorded) == 2
     assert "079099012345" not in str(recorded[0]["input"])
     assert recorded[1] == {"flushed": True}
+
+
+def test_verifier_catches_cross_article_vehicle_fine_swap() -> None:
+    moto_chunk = _sample_chunk()
+    car_chunk = RetrievedChunk(
+        chunk_id="nd168_d6_k9",
+        score=0.95,
+        loai_van_ban="nghi_dinh",
+        so_hieu="168/2024/NĐ-CP",
+        dieu_so=6,
+        khoan_so=9,
+        muc_phat_tu=18_000_000,
+        muc_phat_den=20_000_000,
+        text=(
+            "Phạt tiền từ 18.000.000 đồng đến 20.000.000 đồng đối với người điều khiển xe ô tô "
+            "không chấp hành hiệu lệnh của đèn tín hiệu giao thông; bị trừ 4 điểm GPLX."
+        ),
+    )
+    swapped = LegalAnswerVerifier.verify_answer(
+        "Xe máy vượt đèn đỏ bị phạt từ 18 đến 20 triệu đồng theo Điều 7 Khoản 7.",
+        [moto_chunk, car_chunk],
+    )
+    assert swapped.verified is False
+    assert "moto_cited_car_fine:18000000" in swapped.ungrounded_vehicle_swaps
+
+    accurate = LegalAnswerVerifier.verify_answer(
+        "Xe máy vượt đèn đỏ phạt 4–6 triệu đồng theo Điều 7 Khoản 7. "
+        "Xe ô tô vượt đèn đỏ phạt 18–20 triệu đồng theo Điều 6 Khoản 9.",
+        [moto_chunk, car_chunk],
+    )
+    assert accurate.verified is True
+    assert accurate.ungrounded_vehicle_swaps == ()

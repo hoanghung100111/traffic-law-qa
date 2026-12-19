@@ -45,6 +45,7 @@ def build_query_router(
     telemetry: Any = None,
     trusted_proxy_hops: int = 0,
     heartbeat_seconds: float = 12.0,
+    trace_observer: Any = None,
 ) -> APIRouter:
     """Create public query router streaming native async SSE with zero per-request threads."""
     router = APIRouter(tags=["query"])
@@ -119,6 +120,18 @@ def build_query_router(
         _enforce_rate_limit(request)
         answer = query_use_case.execute(body.query)
         timings_dict = {k: float(v) for k, v in asdict(answer.timings).items()}
+        trace_fn = getattr(trace_observer, "record_rag_trace", None)
+        if callable(trace_fn):
+            trace_fn(
+                trace_id=request.headers.get("x-request-id", "") or "query",
+                query=answer.query,
+                answer=answer.answer,
+                query_class=str(answer.query_class),
+                citations=answer.citations,
+                verified=bool(answer.citations) or str(answer.query_class) == "out_of_scope",
+                latency_ms=answer.timings.total_ms,
+                cache_hit=answer.cache_hit,
+            )
         return QueryResponseSchema(
             query=answer.query,
             answer=answer.answer,

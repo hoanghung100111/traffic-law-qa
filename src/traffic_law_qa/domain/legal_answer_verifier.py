@@ -61,6 +61,9 @@ _PII_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
 _PII_VN_PHONE_RE = re.compile(r"(?<!\d)(?:\+84|84|0)(?:3|5|7|8|9)\d{8}(?!\d)")
 _PII_CCCD_RE = re.compile(r"(?<!\d)0\d{11}(?!\d)")
 _PII_PLATE_RE = re.compile(r"\b\d{2}[A-Z]{1,2}\d?[-.\s]?\d{3,5}(?:\.\d{2})?\b")
+_MOTO_RE = re.compile(r"\b(?:xe\s+mô\s+tô|mô\s+tô|xe\s+máy|xe\s+gắn\s+máy)\b", re.IGNORECASE)
+_CAR_RE = re.compile(r"\b(?:xe\s+ô\s+tô|ô\s+tô)\b", re.IGNORECASE)
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?;])\s+|\n+")
 
 LEGACY_TEMPORAL_NOTICE = (
     "\n\nLưu ý hiệu lực pháp lý: Nghị định 100/2019/NĐ-CP (sửa đổi bởi Nghị định 123/2021/NĐ-CP) "
@@ -81,6 +84,7 @@ class VerificationReport:
     ungrounded_amounts: tuple[int, ...] = ()
     ungrounded_clauses: tuple[tuple[int, int], ...] = ()
     ungrounded_license_penalties: tuple[str, ...] = ()
+    ungrounded_vehicle_swaps: tuple[str, ...] = ()
     prompt_injection_detected: bool = False
     status: str = "verified"
 
@@ -278,6 +282,7 @@ class LegalAnswerVerifier:
         ungrounded_license_penalties = tuple(
             p for p in stated_license_penalties if p not in allowed_license_penalties
         )
+        ungrounded_vehicle_swaps = cls._detect_vehicle_fine_swaps(answer_text, evidence_chunks)
 
         final_text = answer_text
         if temporal_marker == "legacy_pre_2025" and "01/01/2025" not in final_text:
@@ -289,6 +294,7 @@ class LegalAnswerVerifier:
             and not ungrounded_docs
             and not ungrounded_amounts
             and not ungrounded_license_penalties
+            and not ungrounded_vehicle_swaps
         )
         status = "verified" if is_ok else "ungrounded_claim_detected"
         return VerificationReport(
@@ -299,9 +305,52 @@ class LegalAnswerVerifier:
             ungrounded_amounts=tuple(ungrounded_amounts),
             ungrounded_clauses=ungrounded_clauses,
             ungrounded_license_penalties=ungrounded_license_penalties,
+            ungrounded_vehicle_swaps=ungrounded_vehicle_swaps,
             prompt_injection_detected=prompt_injection_detected,
             status=status,
         )
+
+    @classmethod
+    def _detect_vehicle_fine_swaps(
+        cls,
+        answer_text: str,
+        evidence_chunks: Sequence[RetrievedChunk],
+    ) -> tuple[str, ...]:
+        """Catch sentences attributing a car-only fine bracket to motorcycles or vice versa."""
+        moto_ranges: list[tuple[int, int]] = []
+        car_ranges: list[tuple[int, int]] = []
+        for chunk in evidence_chunks:
+            if not (isinstance(chunk.muc_phat_tu, int) and isinstance(chunk.muc_phat_den, int)):
+                continue
+            raw_text = chunk.text if isinstance(chunk.text, str) else ""
+            has_moto = bool(_MOTO_RE.search(raw_text))
+            has_car = bool(_CAR_RE.search(raw_text))
+            if has_moto and not has_car:
+                moto_ranges.append((chunk.muc_phat_tu, chunk.muc_phat_den))
+            elif has_car and not has_moto:
+                car_ranges.append((chunk.muc_phat_tu, chunk.muc_phat_den))
+
+        if not moto_ranges or not car_ranges:
+            return ()
+
+        swaps: list[str] = []
+        for sentence in _SENTENCE_SPLIT_RE.split(answer_text):
+            sent = sentence.strip()
+            if not sent:
+                continue
+            has_moto = bool(_MOTO_RE.search(sent))
+            has_car = bool(_CAR_RE.search(sent))
+            if has_moto == has_car:
+                continue
+            amounts = cls._extract_vnd_amounts(sent)
+            for amt in amounts:
+                in_moto = any(lo <= amt <= hi for lo, hi in moto_ranges)
+                in_car = any(lo <= amt <= hi for lo, hi in car_ranges)
+                if has_moto and in_car and not in_moto:
+                    swaps.append(f"moto_cited_car_fine:{amt}")
+                elif has_car and in_moto and not in_car:
+                    swaps.append(f"car_cited_moto_fine:{amt}")
+        return tuple(dict.fromkeys(swaps))
 
     @staticmethod
     def _extract_dieu_khoan_pairs(text: str) -> set[tuple[int, int]]:
