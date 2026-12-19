@@ -1,7 +1,18 @@
 """RAG component wiring assembling embedders, structural boosters, PPR graph, agent."""
 
+import hashlib
+import logging
+from collections.abc import Callable
 from typing import Any
 
+import redis
+
+from traffic_law_qa.adapters.cache.memory_cache_adapter import MemoryCacheAdapter
+from traffic_law_qa.adapters.cache.redis_cache_adapter import RedisCacheAdapter
+from traffic_law_qa.adapters.cache.tiered_cache_adapter import (
+    DistributedGuardedSemanticCache,
+    TieredAnswerCacheAdapter,
+)
 from traffic_law_qa.adapters.embedding.fastembed_dense_adapter import FastEmbedDenseAdapter
 from traffic_law_qa.adapters.embedding.fastembed_sparse_adapter import FastEmbedSparseAdapter
 from traffic_law_qa.adapters.embedding.litellm_embedding_adapter import LiteLLMEmbeddingAdapter
@@ -20,13 +31,17 @@ from traffic_law_qa.application.retrieve_chunks import RetrieveChunksUseCase
 from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.legal_query_analyzer import LegalQueryAnalyzer
 from traffic_law_qa.domain.legal_reference_graph import LegalReferenceGraph
+from traffic_law_qa.domain.semantic_cache import GuardedSemanticCache
 from traffic_law_qa.domain.source_router import SourceRouter
 from traffic_law_qa.domain.structural_booster import BoostWeights, StructuralBooster
+from traffic_law_qa.ports.cache_port import AnswerCachePort
 from traffic_law_qa.ports.corpus_graph_port import ChunkLookupPort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
-from traffic_law_qa.ports.llm_port import LegalAgentPort, TextGenerationPort
+from traffic_law_qa.ports.llm_port import TextGenerationPort
 from traffic_law_qa.ports.reranker_port import RerankerPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
+
+logger = logging.getLogger(__name__)
 
 
 def build_query_analyzer(settings: AppSettings) -> LegalQueryAnalyzer:
@@ -129,14 +144,25 @@ def build_retriever_use_case(
     graph: LegalReferenceGraph | None = None
     lookup: ChunkLookupPort | None = None
     graph_cfg = settings.retriever.graph_expansion
-    if graph_cfg.enabled and settings.paths.law_chunks_path.is_file():
-        corpus = JsonlCorpusLoader(
-            settings.paths.law_chunks_path,
-            settings.paths.decree_chunks_path,
-            ocr_replacements=settings.lexicon.ocr_normalizations,
-        ).load_all()
-        graph = LegalReferenceGraph.from_corpus(corpus)
-        lookup = InMemoryCorpusLookupAdapter(corpus)
+    if graph_cfg.enabled:
+        law_ok = settings.paths.law_chunks_path.is_file()
+        decree_ok = settings.paths.decree_chunks_path.is_file()
+        if law_ok and decree_ok:
+            corpus = JsonlCorpusLoader(
+                settings.paths.law_chunks_path,
+                settings.paths.decree_chunks_path,
+                ocr_replacements=settings.lexicon.ocr_normalizations,
+            ).load_all()
+            graph = LegalReferenceGraph.from_corpus(corpus)
+            lookup = InMemoryCorpusLookupAdapter(corpus)
+            logger.info("Loaded LegalReferenceGraph (%d chunks) for PPR expansion", len(corpus))
+        else:
+            logger.error(
+                "Degraded mode: graph_expansion enabled but corpus files missing "
+                "(law=%s, decree=%s); PPR and reference graph disabled",
+                law_ok,
+                decree_ok,
+            )
 
     return RetrieveChunksUseCase(
         dense_embedder=dense,
@@ -166,18 +192,29 @@ def build_retriever_use_case(
     )
 
 
-def build_text_generator(settings: AppSettings) -> TextGenerationPort:
-    """Instantiate configured LiteLLM text generator."""
+def build_text_generator(
+    settings: AppSettings,
+    model_override: str | None = None,
+    *,
+    thinking_mode: str = "disabled",
+) -> TextGenerationPort:
+    """Instantiate LiteLLM generator with async streaming, isolated fallback, & thinking mode."""
+    from litellm import acompletion as litellm_acompletion
     from litellm import completion as litellm_completion
 
     gen = settings.inference.generation
+    selected_model = (model_override or "").strip() or gen.model
     return LiteLLMGenerationAdapter(
-        model=gen.model,
+        model=selected_model,
         timeout_seconds=gen.timeout_seconds,
         max_output_tokens=gen.max_output_tokens,
         temperature=gen.temperature,
         num_retries=gen.num_retries,
         completion_fn=litellm_completion,
+        acompletion_fn=litellm_acompletion,
+        fallback_model=gen.fallback_model,
+        api_base=gen.api_base,
+        thinking_mode="enabled" if thinking_mode == "enabled" else "disabled",
     )
 
 
@@ -185,9 +222,9 @@ def build_agent_adapter(
     settings: AppSettings,
     retriever: ChunkRetrievalPort,
     text_model: TextGenerationPort | None = None,
-) -> LegalAgentPort:
-    """Assemble LangGraphAgentAdapter with deterministic split plus score grading."""
-    model = text_model or build_text_generator(settings)
+) -> LangGraphAgentAdapter:
+    """Assemble LangGraphAgentAdapter with adaptive thinking enabled for HARD queries."""
+    model = text_model or build_text_generator(settings, thinking_mode="enabled")
     ag_cfg = settings.inference.agent
     return LangGraphAgentAdapter(
         text_model=model,
@@ -199,4 +236,72 @@ def build_agent_adapter(
         top_k_per_question=ag_cfg.top_k_per_question,
         deterministic_decompose=ag_cfg.deterministic_decompose,
         score_grader_threshold=ag_cfg.score_grader_threshold,
+        max_context_tokens=settings.inference.generation.max_context_tokens,
     )
+
+
+def compute_corpus_digest(settings: AppSettings) -> str:
+    """Compute short deterministic SHA-256 fingerprint of active corpus artifacts."""
+    hasher = hashlib.sha256()
+    for path in (settings.paths.law_chunks_path, settings.paths.decree_chunks_path):
+        if path.is_file():
+            hasher.update(path.read_bytes())
+        else:
+            hasher.update(f"missing:{path.name}".encode())
+    return hasher.hexdigest()[:8]
+
+
+def build_cache_stack(
+    settings: AppSettings,
+    closers: list[Callable[[], None]],
+) -> tuple[AnswerCachePort, GuardedSemanticCache, Any | None]:
+    """Assemble versioned L1/L2 exact cache, distributed semantic cache, Redis client."""
+    prompt_sig = hashlib.sha256(settings.prompts.get("synthesizer", "").encode()).hexdigest()[:8]
+    corpus_sig = compute_corpus_digest(settings)
+    model_key = (
+        f"{settings.embedding.model_name}:{settings.inference.generation.model}:"
+        f"{settings.retriever.collection}:{corpus_sig}"
+    )
+    model_sig = hashlib.sha256(model_key.encode()).hexdigest()[:8]
+    ns = f"{settings.cache.version}:{model_sig}:{prompt_sig}"
+
+    redis_client: Any | None = None
+    if settings.cache.backend == "redis":
+        redis_client = redis.from_url(
+            settings.cache.redis_url,
+            decode_responses=True,
+            socket_connect_timeout=settings.cache.socket_timeout_seconds,
+            socket_timeout=settings.cache.socket_timeout_seconds,
+        )
+        closers.append(redis_client.close)
+
+    if settings.cache.backend in ("disabled", "memory") or redis_client is None:
+        exact: AnswerCachePort = MemoryCacheAdapter(
+            version=ns,
+            ttl_seconds=settings.cache.ttl_seconds,
+            enabled=settings.cache.backend == "memory",
+            max_entries=max(1024, settings.cache.l1_max_entries),
+        )
+    else:
+        l1 = MemoryCacheAdapter(
+            version=ns,
+            ttl_seconds=min(settings.cache.ttl_seconds, settings.cache.l1_ttl_seconds),
+            enabled=True,
+            max_entries=settings.cache.l1_max_entries,
+        )
+        l2 = RedisCacheAdapter(
+            client=redis_client,
+            version=ns,
+            ttl_seconds=settings.cache.ttl_seconds,
+            ttl_jitter_ratio=settings.cache.ttl_jitter_ratio,
+        )
+        exact = TieredAnswerCacheAdapter(l1_cache=l1, l2_cache=l2)
+
+    sem: GuardedSemanticCache = DistributedGuardedSemanticCache(
+        redis_client=redis_client,
+        version=ns,
+        similarity_threshold=settings.cache.semantic_threshold,
+        ttl_seconds=settings.cache.ttl_seconds,
+        enabled=settings.cache.backend != "disabled" and settings.cache.semantic_enabled,
+    )
+    return exact, sem, redis_client

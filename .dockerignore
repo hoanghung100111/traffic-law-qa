@@ -10,8 +10,12 @@ __pycache__
 *.pyc
 .env
 .env.*
-data/
+data/*
+!data/all_chunks_final.jsonl
+!data/nd168_chunks_v5.jsonl
+!data/eval_test_cases.json
 models/
+benchmarks/
 tests/
 frontend/
 infra/

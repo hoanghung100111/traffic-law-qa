@@ -6,25 +6,40 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from traffic_law_qa.config.classifier_settings import ClassifierSettings
+from traffic_law_qa.config.ops_settings import (
+    DataOpsSettings,
+    MlOpsGateSettings,
+    OcrSettings,
+    OpsSettings,
+    SloSettings,
+)
 
 
 class ServerSettings(BaseModel):
-    """HTTP server binding settings."""
+    """HTTP server binding plus bounded admission concurrency settings."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+    app_env: Literal["development", "staging", "production"] = "development"
     host: str = Field(min_length=1)
     port: int = Field(ge=1, le=65535)
     deployment_mode: Literal["unified", "distributed"] = "unified"
     cors_origins: tuple[str, ...] = ()
     max_query_length: int = Field(default=2000, ge=10, le=10000)
     request_body_limit_bytes: int = Field(default=16384, ge=1024, le=1048576)
+    max_concurrent_requests: int = Field(default=64, ge=1, le=2048)
+    admission_timeout_seconds: float = Field(default=3.0, gt=0.0, le=60.0)
+    sse_heartbeat_seconds: float = Field(default=12.0, gt=0.5, le=60.0)
+    expose_internal_in_unified: bool = False
 
 
 class SecuritySettings(BaseModel):
-    """Authentication, service-to-service trust, rate-limiting settings."""
+    """Authentication, service-to-service trust, distributed rate-limiting settings."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     internal_auth_mode: Literal["none", "google"] = "none"
+    internal_shared_token: str | None = None
+    ops_auth_token: str | None = None
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
     google_client_id: str | None = None
     google_auth_timeout_seconds: float = Field(default=5.0, gt=0.0, le=60.0)
     rate_limit_enabled: bool = True
@@ -34,26 +49,31 @@ class SecuritySettings(BaseModel):
 
 
 class CacheSettings(BaseModel):
-    """Exact plus guarded semantic answer cache configuration."""
+    """Two-level exact plus distributed guarded semantic cache configuration."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     backend: Literal["redis", "memory", "disabled"] = "redis"
     redis_url: str = "redis://localhost:6379"
     version: str = Field(default="v1", min_length=1, max_length=64)
     ttl_seconds: int = Field(default=86400, ge=1)
+    ttl_jitter_ratio: float = Field(default=0.10, ge=0.0, le=0.30)
+    l1_max_entries: int = Field(default=256, ge=16, le=10000)
+    l1_ttl_seconds: int = Field(default=300, ge=5, le=86400)
+    singleflight_enabled: bool = True
     socket_timeout_seconds: float = Field(default=0.25, gt=0.0, le=30.0)
-    semantic_enabled: bool = True
+    semantic_enabled: bool = False
     semantic_threshold: float = Field(default=0.93, ge=0.5, le=1.0)
 
 
 class DatabaseSettings(BaseModel):
-    """Relational persistence configuration for chat sessions."""
+    """Relational persistence configuration with bounded pooling for chat sessions."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     backend: Literal["sqlite", "postgres"] = "sqlite"
     sqlite_path: Path
     database_url: str | None = None
     connect_timeout_seconds: float = Field(default=5.0, gt=0.0, le=60.0)
+    pool_max_size: int = Field(default=10, ge=1, le=100)
     max_sessions_page: int = Field(default=100, ge=1, le=500)
     max_messages_page: int = Field(default=100, ge=1, le=500)
 
@@ -90,13 +110,17 @@ class ResourcePathsSettings(BaseModel):
 
 
 class GenerationSettings(BaseModel):
-    """LiteLLM text generation parameters."""
+    """LiteLLM text generation plus adaptive model routing parameters."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
     provider: Literal["litellm"] = "litellm"
     model: str = Field(min_length=1)
+    medium_model: str | None = None
+    fallback_model: str | None = None
+    api_base: str | None = None
     timeout_seconds: float = Field(gt=0.0, le=300.0)
     max_output_tokens: int = Field(ge=1, le=16384)
+    max_context_tokens: int = Field(default=2400, ge=400, le=32768)
     temperature: float = Field(ge=0.0, le=2.0)
     num_retries: int = Field(ge=0, le=5)
     seed: int = 42
@@ -218,6 +242,17 @@ class ResponseTemplatesSettings(BaseModel):
     no_chunks_answer: str = Field(min_length=1)
     insufficient_evidence_answer: str = Field(min_length=1)
     default_session_title: str = Field(min_length=1, max_length=120)
+    legacy_temporal_notice: str = Field(default="")
+    prompt_isolation_guardrail: str = Field(default="")
+
+
+class ObservabilitySettings(BaseModel):
+    """Externalized tracing credentials for opt-in Langfuse observability."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    langfuse_public_key: str | None = None
+    langfuse_secret_key: str | None = None
+    langfuse_host: str | None = None
 
 
 class EvalGateSettings(BaseModel):
@@ -226,74 +261,6 @@ class EvalGateSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     minimum_cases: int = Field(ge=1)
     maximum_score_drop: float = Field(ge=0.0, le=1.0)
-
-
-class DataOpsSettings(BaseModel):
-    """TFDV-inspired corpus schema, skew, referential integrity bounds."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-    min_law_chunks: int = Field(default=400, ge=1)
-    min_decree_chunks: int = Field(default=300, ge=1)
-    min_decree_fine_coverage_ratio: float = Field(default=0.40, ge=0.0, le=1.0)
-    max_unresolved_reference_ratio: float = Field(default=0.05, ge=0.0, le=1.0)
-    min_chunk_chars: int = Field(default=20, ge=1)
-    max_chunk_chars: int = Field(default=12000, ge=100)
-
-
-class MlOpsGateSettings(BaseModel):
-    """ARES-inspired multi-metric RAG promotion gate with bootstrap CI settings."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-    min_recall_at_5: float = Field(default=0.80, ge=0.0, le=1.0)
-    min_mrr_at_5: float = Field(default=0.60, ge=0.0, le=1.0)
-    min_ndcg_at_5: float = Field(default=0.65, ge=0.0, le=1.0)
-    min_grounding_score: float = Field(default=0.88, ge=0.0, le=1.0)
-    max_retrieval_p95_ms: float = Field(default=500.0, gt=0.0)
-    bootstrap_resamples: int = Field(default=200, ge=10, le=5000)
-    random_seed: int = 42
-
-
-class SloSettings(BaseModel):
-    """Google SRE multi-window, multi-burn-rate SLO plus RAG drift thresholds."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-    availability_target: float = Field(default=0.99, gt=0.0, lt=1.0)
-    latency_target: float = Field(default=0.95, gt=0.0, lt=1.0)
-    latency_threshold_ms: float = Field(default=2500.0, gt=0.0)
-    long_window_seconds: int = Field(default=3600, ge=60)
-    short_window_seconds: int = Field(default=300, ge=10)
-    page_burn_rate: float = Field(default=14.4, gt=0.0)
-    ticket_burn_rate: float = Field(default=3.0, gt=0.0)
-    max_zero_citation_drift_ratio: float = Field(default=0.25, ge=0.0, le=1.0)
-    max_rate_limited_ratio: float = Field(default=0.20, ge=0.0, le=1.0)
-    minimum_requests_for_alert: int = Field(default=5, ge=1)
-
-
-class OpsSettings(BaseModel):
-    """Combined DataOps, MLOps, SRE/AIOps operational configuration."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-    dataops: DataOpsSettings = Field(default_factory=DataOpsSettings)
-    mlops_gate: MlOpsGateSettings = Field(default_factory=MlOpsGateSettings)
-    slo: SloSettings = Field(default_factory=SloSettings)
-
-
-class OcrSettings(BaseModel):
-    """Baidu Unlimited-OCR / vLLM multimodal document transcription settings."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-    endpoint_url: str = Field(
-        default="https://qianfan.baidubce.com/v2/chat/completions",
-        min_length=1,
-    )
-    model: str = Field(default="unlimited-ocr-2", min_length=1)
-    api_key: str | None = None
-    timeout_seconds: float = Field(default=90.0, gt=0.0, le=600.0)
-    max_output_tokens: int = Field(default=8192, ge=256, le=32768)
-    temperature: float = Field(default=0.0, ge=0.0, le=2.0)
-    max_pages_per_batch: int = Field(default=8, ge=1, le=64)
-    max_file_bytes: int = Field(default=20971520, ge=1024, le=104857600)
-    pdf_render_scale: float = Field(default=2.0, ge=1.0, le=4.0)
 
 
 class AppSettings(BaseModel):
@@ -316,5 +283,27 @@ class AppSettings(BaseModel):
     eval_gate: EvalGateSettings
     ops: OpsSettings = Field(default_factory=OpsSettings)
     ocr: OcrSettings = Field(default_factory=OcrSettings)
+    observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
     ocr_prompt: str = ""
     prompts: dict[str, str]
+
+
+__all__ = [
+    "AppSettings",
+    "CacheSettings",
+    "ClassifierSettings",
+    "DataOpsSettings",
+    "DatabaseSettings",
+    "EmbeddingSettings",
+    "EvalGateSettings",
+    "GenerationSettings",
+    "InferenceSettings",
+    "MlOpsGateSettings",
+    "ObservabilitySettings",
+    "OcrSettings",
+    "OpsSettings",
+    "RetrieverSettings",
+    "SecuritySettings",
+    "ServerSettings",
+    "SloSettings",
+]

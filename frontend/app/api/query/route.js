@@ -1,23 +1,7 @@
 import { NextResponse } from 'next/server';
+import { readLimitedBody } from './read-limited-body.js';
 
-const MAX_BODY_BYTES = 16_384;
 const MAX_QUERY_LENGTH = 2_000;
-
-async function readLimitedBody(request) {
-  if (!request.body) return null;
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let size = 0;
-  let body = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > MAX_BODY_BYTES) { await reader.cancel(); throw new RangeError('too large'); }
-    body += decoder.decode(value, { stream: true });
-  }
-  return JSON.parse(body + decoder.decode());
-}
 
 export async function POST(request) {
   const origin = request.headers.get('origin');
@@ -33,8 +17,17 @@ export async function POST(request) {
   const backend = process.env.BACKEND_URL;
   if (!backend) return NextResponse.json({ error: 'Service unavailable' }, { status: 503 });
   try {
+    const reqHeaders = { 'Content-Type': 'application/json' };
+    const reqId = request.headers.get('x-request-id');
+    if (reqId && /^[A-Za-z0-9._-]{1,128}$/.test(reqId)) {
+      reqHeaders['X-Request-Id'] = reqId;
+    }
+    const forwardedFor = request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip');
+    if (forwardedFor && /^[0-9a-fA-F:.,\s]{1,128}$/.test(forwardedFor)) {
+      reqHeaders['X-Forwarded-For'] = forwardedFor.trim();
+    }
     const response = await fetch(new URL('/query', backend), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: reqHeaders,
       body: JSON.stringify({ query: payload.query.trim() }), cache: 'no-store',
       signal: AbortSignal.timeout(65_000),
     });

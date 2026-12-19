@@ -1,0 +1,30 @@
+# Deployment Profile A: Managed LLM API via LiteLLM (Cloud Run Stateless Profile — V3)
+# Status: Configured & Locally Validated (DeepSeek V4.1 Flash primary with Adaptive Thinking)
+# MEDIUM route: deepseek/deepseek-flash (thinking.type = disabled)
+# HARD route:   deepseek/deepseek-flash (thinking.type = enabled, reasoning_content stripped)
+# Fallback:     dashscope/qwen3.8-flash (isolated endpoint, api_base = None)
+
+[generation]
+provider = "litellm"
+model = "deepseek/deepseek-flash"
+medium_model = "deepseek/deepseek-flash"
+fallback_model = "dashscope/qwen3.8-flash"
+timeout_seconds = 25.0
+max_output_tokens = 1024
+max_context_tokens = 2400
+temperature = 0.0
+num_retries = 1
+seed = 42
+
+[agent]
+max_sub_questions = 4
+max_rewrites = 1
+top_k_per_question = 4
+deterministic_decompose = true
+score_grader_threshold = 0.35
+
+[reranking]
+enabled = false
+model = "BAAI/bge-reranker-v2-m3"
+candidate_multiplier = 3
+max_candidates = 24

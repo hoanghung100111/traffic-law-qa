@@ -1,0 +1,33 @@
+# Deployment Profile B: Self-Hosted GPU Inference via vLLM or SGLang OpenAI-Compatible Endpoint
+# Status: Configured (requires dedicated L4 / A100 GPU host running infra/gpu/sglang-serving.yaml or vllm-serving.yaml)
+# Endpoint Isolation Guarantee:
+#   - model & medium_model both match the exact Qwen2.5-14B-Instruct-AWQ model served by vllm-serving.yaml / sglang-serving.yaml
+#     and bind to api_base = "http://gpu-inference.internal:8080/v1".
+#   - fallback_model = "gemini/gemini-2.5-flash-lite" is a managed cloud route: ModelRegistry strictly sets its api_base = None
+#     so fallback requests NEVER hit the failed GPU endpoint.
+
+[generation]
+provider = "litellm"
+model = "openai/Qwen/Qwen2.5-14B-Instruct-AWQ"
+medium_model = "openai/Qwen/Qwen2.5-14B-Instruct-AWQ"
+fallback_model = "gemini/gemini-2.5-flash-lite"
+api_base = "http://gpu-inference.internal:8080/v1"
+timeout_seconds = 20.0
+max_output_tokens = 1024
+max_context_tokens = 2800
+temperature = 0.0
+num_retries = 1
+seed = 42
+
+[agent]
+max_sub_questions = 4
+max_rewrites = 1
+top_k_per_question = 4
+deterministic_decompose = true
+score_grader_threshold = 0.35
+
+[reranking]
+enabled = true
+model = "BAAI/bge-reranker-v2-m3"
+candidate_multiplier = 3
+max_candidates = 20

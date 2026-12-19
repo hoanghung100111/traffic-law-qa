@@ -73,6 +73,17 @@ def test_query_endpoint_returns_citations_latency_and_security_headers(tmp_path:
         ret = client.post("/retrieve", json={"query": "vượt đèn đỏ", "top_k": 2})
         assert ret.status_code == 200 and len(ret.json()["results"]) == 1
 
+        fb = client.post(
+            "/feedback",
+            json={
+                "rating": "down",
+                "reason": "wrong_fine",
+                "query_preview": "SĐT 0912345678 vượt đèn đỏ",
+            },
+        )
+        assert fb.status_code == 202
+        assert fb.json()["status"] == "recorded"
+
         ag = client.post("/run", json={"query": "vừa say rượu vừa vượt đèn đỏ"})
         assert ag.status_code == 200 and len(ag.json()["citations"]) == 1
 
@@ -140,3 +151,49 @@ def test_pentest_controls_mass_assignment_auth_idor_and_rate_limit(tmp_path: Pat
             r3 = client.post("/query", json={"query": "đi ngược chiều phạt bao nhiêu"})
             assert r3.status_code == 429
             assert "retry-after" in r3.headers
+
+
+def test_appsec_chunked_body_limit_fail_closed_ops_and_disabled_docs() -> None:
+    from fastapi import APIRouter
+
+    from traffic_law_qa.adapters.http.app_factory import create_http_app
+    from traffic_law_qa.adapters.http.ops_router import build_ops_router
+    from traffic_law_qa.domain.incident_diagnostician import SloPolicy
+    from traffic_law_qa.domain.telemetry_aggregator import TelemetryAggregator
+
+    echo_router = APIRouter()
+
+    @echo_router.post("/echo")
+    async def _echo(payload: dict[str, object]) -> dict[str, object]:
+        return payload
+
+    ops_router = build_ops_router(
+        telemetry=TelemetryAggregator(),
+        slo_policy=SloPolicy(),
+        ops_auth_token=None,
+        require_auth=True,
+    )
+    app = create_http_app(
+        title="Hardened Test App",
+        routers=[echo_router, ops_router],
+        max_body_bytes=256,
+        enable_docs=False,
+    )
+
+    with TestClient(app) as client:
+        assert client.get("/docs").status_code == 404
+        assert client.get("/openapi.json").status_code == 404
+        assert client.get("/metrics").status_code == 401
+        assert client.get("/ops/diagnostics").status_code == 401
+
+        def _oversized_stream():
+            yield b'{"query":"'
+            yield b"a" * 300
+            yield b'"}'
+
+        chunked_resp = client.post(
+            "/echo",
+            content=_oversized_stream(),
+            headers={"Content-Type": "application/json"},
+        )
+        assert chunked_resp.status_code == 413

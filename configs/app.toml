@@ -1,13 +1,19 @@
 [server]
+app_env = "development"
 host = "0.0.0.0"
 port = 8000
 deployment_mode = "unified"
 cors_origins = ["http://localhost:3000", "http://localhost:8000"]
 max_query_length = 2000
 request_body_limit_bytes = 16384
+max_concurrent_requests = 64
+admission_timeout_seconds = 3.0
+sse_heartbeat_seconds = 12.0
+expose_internal_in_unified = false
 
 [security]
 internal_auth_mode = "none"
+trusted_proxy_hops = 0
 google_auth_timeout_seconds = 5.0
 rate_limit_enabled = true
 query_rate_limit_per_minute = 30
@@ -18,14 +24,19 @@ rate_limit_window_seconds = 60
 backend = "redis"
 version = "v1"
 ttl_seconds = 86400
+ttl_jitter_ratio = 0.10
+l1_max_entries = 256
+l1_ttl_seconds = 300
+singleflight_enabled = true
 socket_timeout_seconds = 0.25
-semantic_enabled = true
+semantic_enabled = false
 semantic_threshold = 0.93
 
 [database]
 backend = "sqlite"
 sqlite_path = "data/chat.sqlite3"
 connect_timeout_seconds = 5.0
+pool_max_size = 10
 max_sessions_page = 100
 max_messages_page = 100
 

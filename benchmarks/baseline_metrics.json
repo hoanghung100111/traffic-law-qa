@@ -1,0 +1,84 @@
+{
+  "commit_sha": "859cfd1b03cefa4005f01cd64098745bab4b1806",
+  "phase": "baseline_before_optimization",
+  "streaming_probe_240ms_llm": {
+    "first_delta_ttft_ms": 742.76,
+    "total_stream_ms": 742.81,
+    "ttft_to_total_ratio": 0.9999
+  },
+  "http_tier_probe": {
+    "out_of_scope": {
+      "status": 200,
+      "client_ms": 52.665,
+      "cache_hit": false,
+      "query_class": "out_of_scope"
+    },
+    "easy_cold": {
+      "status": 200,
+      "client_ms": 12.199,
+      "cache_hit": false,
+      "query_class": "simple_legal"
+    },
+    "easy_exact_cache_hit": {
+      "status": 200,
+      "client_ms": 7.167,
+      "cache_hit": true,
+      "query_class": "simple_legal"
+    },
+    "diacriticless_easy": {
+      "status": 200,
+      "client_ms": 7.176,
+      "cache_hit": false,
+      "query_class": "simple_legal"
+    },
+    "complex_hard": {
+      "status": 200,
+      "client_ms": 738.725,
+      "cache_hit": false,
+      "query_class": "complex_legal"
+    }
+  },
+  "hard_negative_semantic_cache": {
+    "total_pairs": 6,
+    "false_hits": 5,
+    "false_hit_rate": 0.8333,
+    "details": [
+      {
+        "pair": "bac_tier_collision",
+        "false_hit": true,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0"
+      },
+      {
+        "pair": "speed_tier_collision",
+        "false_hit": true,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0"
+      },
+      {
+        "pair": "engine_cc_collision",
+        "false_hit": true,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0"
+      },
+      {
+        "pair": "temporal_law_collision",
+        "false_hit": true,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0"
+      },
+      {
+        "pair": "accident_aggravation_collision",
+        "false_hit": true,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0",
+        "probe_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0"
+      },
+      {
+        "pair": "vehicle_guard_baseline",
+        "false_hit": false,
+        "seed_partition": "v1|veh:xe_may|so:any|d:any|k:any|fine:1|pts:0",
+        "probe_partition": "v1|veh:oto|so:any|d:any|k:any|fine:1|pts:0"
+      }
+    ]
+  }
+}

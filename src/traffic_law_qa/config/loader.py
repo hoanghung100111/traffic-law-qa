@@ -80,16 +80,30 @@ class SettingsLoader:
         )
 
         server = dict(app_raw["server"])
+        if self._env.get("APP_ENV"):
+            server["app_env"] = self._env["APP_ENV"].strip().lower()
         if "HOST" in self._env:
             server["host"] = self._env["HOST"]
         if "PORT" in self._env:
             server["port"] = int(self._env["PORT"])
         if "DEPLOYMENT_MODE" in self._env:
             server["deployment_mode"] = self._env["DEPLOYMENT_MODE"]
+        if "MAX_CONCURRENT_REQUESTS" in self._env:
+            server["max_concurrent_requests"] = int(self._env["MAX_CONCURRENT_REQUESTS"])
+        if "EXPOSE_INTERNAL_IN_UNIFIED" in self._env:
+            server["expose_internal_in_unified"] = self._parse_bool(
+                self._env["EXPOSE_INTERNAL_IN_UNIFIED"]
+            )
 
         security = dict(app_raw["security"])
         if "INTERNAL_AUTH_MODE" in self._env:
             security["internal_auth_mode"] = self._env["INTERNAL_AUTH_MODE"]
+        if self._env.get("INTERNAL_SHARED_TOKEN"):
+            security["internal_shared_token"] = self._env["INTERNAL_SHARED_TOKEN"]
+        if self._env.get("OPS_AUTH_TOKEN"):
+            security["ops_auth_token"] = self._env["OPS_AUTH_TOKEN"]
+        if "TRUSTED_PROXY_HOPS" in self._env:
+            security["trusted_proxy_hops"] = int(self._env["TRUSTED_PROXY_HOPS"])
         if self._env.get("GOOGLE_CLIENT_ID"):
             security["google_client_id"] = self._env["GOOGLE_CLIENT_ID"]
         if "GOOGLE_AUTH_TIMEOUT_SECONDS" in self._env:
@@ -110,6 +124,8 @@ class SettingsLoader:
             cache["ttl_seconds"] = int(self._env["CACHE_TTL_SECONDS"])
         if "SEMANTIC_CACHE_ENABLED" in self._env:
             cache["semantic_enabled"] = self._parse_bool(self._env["SEMANTIC_CACHE_ENABLED"])
+        if "SINGLEFLIGHT_ENABLED" in self._env:
+            cache["singleflight_enabled"] = self._parse_bool(self._env["SINGLEFLIGHT_ENABLED"])
 
         database = dict(app_raw["database"])
         if "DB_BACKEND" in self._env:
@@ -130,6 +146,12 @@ class SettingsLoader:
         generation = dict(inference_raw["generation"])
         if self._env.get("LITELLM_MODEL"):
             generation["model"] = self._env["LITELLM_MODEL"]
+        if self._env.get("LITELLM_MEDIUM_MODEL"):
+            generation["medium_model"] = self._env["LITELLM_MEDIUM_MODEL"]
+        if self._env.get("LITELLM_FALLBACK_MODEL"):
+            generation["fallback_model"] = self._env["LITELLM_FALLBACK_MODEL"]
+        if self._env.get("LITELLM_API_BASE"):
+            generation["api_base"] = self._env["LITELLM_API_BASE"]
 
         reranking = dict(inference_raw["reranking"])
         if "RERANKING_ENABLED" in self._env:
@@ -190,6 +212,11 @@ class SettingsLoader:
                 "eval_gate": eval_gate_raw,
                 "ops": ops_raw,
                 "ocr": ocr_raw,
+                "observability": {
+                    "langfuse_public_key": self._env.get("LANGFUSE_PUBLIC_KEY") or None,
+                    "langfuse_secret_key": self._env.get("LANGFUSE_SECRET_KEY") or None,
+                    "langfuse_host": self._env.get("LANGFUSE_HOST") or None,
+                },
                 "ocr_prompt": ocr_prompt,
                 "prompts": prompts,
             }

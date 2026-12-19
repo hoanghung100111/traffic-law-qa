@@ -1,10 +1,13 @@
 """Unit tests covering conformal routing, guarded semantic cache, PPR, zero-LLM agent."""
 
+import json
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
 from fastapi.testclient import TestClient
 
+from traffic_law_qa.adapters.cache.tiered_cache_adapter import DistributedGuardedSemanticCache
 from traffic_law_qa.adapters.embedding.memoized_embedding_adapter import (
     MemoizedDenseEmbeddingAdapter,
 )
@@ -40,6 +43,35 @@ def _build_analyzer() -> LegalQueryAnalyzer:
         vehicle_decree_articles={"xe_may": (7, 14), "oto": (6, 13)},
         intent_keywords={"fine": ("phạt bao nhiêu", "mức phạt"), "point_deduction": ("trừ điểm",)},
     )
+
+
+def test_semantic_cache_bounds_partitions_and_evicts_least_recently_used() -> None:
+    query = _build_analyzer().analyze("xe máy vượt đèn đỏ phạt bao nhiêu")
+    cache = GuardedSemanticCache(max_partitions=2)
+    answer = Answer(query="q", answer="a", query_class=QueryClass.SIMPLE_LEGAL)
+    first = replace(query, temporal_marker="2024")
+    second = replace(query, temporal_marker="2025")
+    third = replace(query, temporal_marker="2026")
+    cache.put("first", (1.0, 0.0), first, answer)
+    cache.put("second", (1.0, 0.0), second, answer)
+    assert cache.get((1.0, 0.0), first) == answer
+    cache.put("third", (1.0, 0.0), third, answer)
+    assert cache.get((1.0, 0.0), second) is None
+    assert cache.get((1.0, 0.0), first) == answer
+    assert cache.get((1.0, 0.0), third) == answer
+
+
+def test_distributed_semantic_hits_do_not_shift_the_cached_vector() -> None:
+    answer = Answer(query="original", answer="a", query_class=QueryClass.SIMPLE_LEGAL)
+    entry = GuardedSemanticCache.serialize_entry("original", (1.0, 0.0), answer)
+
+    class RedisStub:
+        def lrange(self, key: str, start: int, stop: int) -> list[str]:
+            return [json.dumps(entry)]
+
+    cache = DistributedGuardedSemanticCache(redis_client=RedisStub(), similarity_threshold=0.93)
+    assert cache.get((0.96, 0.28), None) is not None
+    assert cache.get((0.84, 0.54), None) is None
 
 
 def test_split_conformal_calibrator_fits_quantile_and_flags_uncertainty() -> None:

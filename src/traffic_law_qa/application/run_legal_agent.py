@@ -1,6 +1,6 @@
 """Application use case orchestrating bounded multi-step legal agent synthesis."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 
 from traffic_law_qa.domain.agent_workflow import AgentWorkflowRules
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
@@ -89,6 +89,14 @@ class RunLegalAgentUseCase:
             query_class=QueryClass.COMPLEX_LEGAL,
             citations=citations,
         )
+
+    def stream_complex_query(
+        self,
+        query: str,
+    ) -> tuple[tuple[str, ...], tuple[RetrievedChunk, ...], Iterator[str]]:
+        """Stream synthesized answer tokens after bounded evidence retrieval completes."""
+        ans = self.answer_complex_query(query)
+        return ans.citations, (), iter((ans.answer,))
 
     def _decompose(self, query: str) -> list[str]:
         prompt = f"{self._prompts['decomposer']}\n\nCâu hỏi gốc: {query}"

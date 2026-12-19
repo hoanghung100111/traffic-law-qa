@@ -3,14 +3,11 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
-import redis
 from fastapi import FastAPI
 
-from traffic_law_qa.adapters.cache.memory_cache_adapter import MemoryCacheAdapter
-from traffic_law_qa.adapters.cache.redis_cache_adapter import RedisCacheAdapter
 from traffic_law_qa.adapters.embedding.http_embedding_adapter import HttpEmbeddingAdapter
 from traffic_law_qa.adapters.embedding.memoized_embedding_adapter import (
     MemoizedDenseEmbeddingAdapter,
@@ -26,10 +23,12 @@ from traffic_law_qa.adapters.llm.http_downstream_adapters import (
     HttpLegalAgentAdapter,
 )
 from traffic_law_qa.adapters.llm.jev_classifier_adapter import JevClassifierAdapter
+from traffic_law_qa.adapters.observability.langfuse_observer import LangfuseObserverAdapter
 from traffic_law_qa.adapters.persistence.postgres_chat_repository import PostgresChatRepository
 from traffic_law_qa.adapters.persistence.sqlite_chat_repository import SqliteChatRepository
 from traffic_law_qa.adapters.security.google_service_auth import build_internal_http_auth
 from traffic_law_qa.adapters.security.google_token_verifier import GoogleTokenVerifierAdapter
+from traffic_law_qa.adapters.security.redis_rate_limiter import RedisSlidingWindowRateLimiter
 from traffic_law_qa.adapters.security.sliding_window_rate_limiter import SlidingWindowRateLimiter
 from traffic_law_qa.application.answer_query import AnswerQueryUseCase
 from traffic_law_qa.application.manage_chat import ManageChatUseCase
@@ -37,15 +36,15 @@ from traffic_law_qa.config.settings import AppSettings
 from traffic_law_qa.domain.answer_formatter import LegalAnswerFormatter
 from traffic_law_qa.domain.incident_diagnostician import SloPolicy
 from traffic_law_qa.domain.query_classifier import QueryClassifier
-from traffic_law_qa.domain.semantic_cache import GuardedSemanticCache
 from traffic_law_qa.domain.telemetry_aggregator import TelemetryAggregator
-from traffic_law_qa.ports.cache_port import AnswerCachePort
 from traffic_law_qa.ports.chat_port import ChatRepositoryPort
 from traffic_law_qa.ports.embedding_port import DenseEmbeddingPort
 from traffic_law_qa.ports.llm_port import LegalAgentPort, TextGenerationPort
 from traffic_law_qa.ports.search_port import ChunkRetrievalPort
+from traffic_law_qa.ports.security_port import RateLimiterPort
 from traffic_law_qa.rag_wiring import (
     build_agent_adapter,
+    build_cache_stack,
     build_dense_embedder,
     build_query_analyzer,
     build_retriever_use_case,
@@ -69,34 +68,19 @@ class ApplicationContainer:
     close_callbacks: tuple[Callable[[], None], ...] = ()
 
 
-def _build_cache(settings: AppSettings) -> AnswerCachePort:
-    if settings.cache.backend in ("disabled", "memory"):
-        return MemoryCacheAdapter(
-            version=settings.cache.version,
-            ttl_seconds=settings.cache.ttl_seconds,
-            enabled=settings.cache.backend == "memory",
-        )
-    client = redis.from_url(
-        settings.cache.redis_url,
-        decode_responses=True,
-        socket_connect_timeout=settings.cache.socket_timeout_seconds,
-        socket_timeout=settings.cache.socket_timeout_seconds,
-    )
-    return RedisCacheAdapter(
-        client=client,
-        version=settings.cache.version,
-        ttl_seconds=settings.cache.ttl_seconds,
-    )
-
-
-def _build_chat_repository(settings: AppSettings) -> ChatRepositoryPort:
+def _build_chat_repository(
+    settings: AppSettings, closers: list[Callable[[], None]]
+) -> ChatRepositoryPort:
     if settings.database.backend == "postgres":
         assert settings.database.database_url is not None
-        repo: ChatRepositoryPort = PostgresChatRepository(
+        pg_repo = PostgresChatRepository(
             dsn=settings.database.database_url,
             schema_path=settings.paths.sql_dir / "postgres_chat_schema.sql",
             timeout_seconds=settings.database.connect_timeout_seconds,
+            pool_max_size=settings.database.pool_max_size,
         )
+        closers.append(pg_repo.close)
+        repo: ChatRepositoryPort = pg_repo
     else:
         repo = SqliteChatRepository(
             db_path=settings.database.sqlite_path,
@@ -115,13 +99,25 @@ def build_production_container(
     from qdrant_client import QdrantClient
 
     closers: list[Callable[[], None]] = []
+    exact_cache, semantic_cache, redis_client = build_cache_stack(settings, closers)
     analyzer = build_query_analyzer(settings)
-    limiter = SlidingWindowRateLimiter(enabled=settings.security.rate_limit_enabled)
+    local_limiter = SlidingWindowRateLimiter(enabled=settings.security.rate_limit_enabled)
+    limiter: RateLimiterPort = (
+        RedisSlidingWindowRateLimiter(
+            redis_client=redis_client,
+            fallback=local_limiter,
+            enabled=settings.security.rate_limit_enabled,
+        )
+        if redis_client is not None
+        else local_limiter
+    )
     verifier = GoogleTokenVerifierAdapter(
         client_id=settings.security.google_client_id,
         timeout_seconds=settings.security.google_auth_timeout_seconds,
     )
     medium_synth: TextGenerationPort | None = None
+    retriever_uc_ref: Any = None
+
     if role == "gateway" or settings.server.deployment_mode == "distributed":
         targets = [
             settings.services.embedder_url,
@@ -158,12 +154,33 @@ def build_production_container(
         closers.append(qdrant.close)
         dense_port = build_dense_embedder(settings)
         retriever_uc = build_retriever_use_case(settings, dense_port, qdrant, analyzer)
+        retriever_uc_ref = retriever_uc
         retriever_port = retriever_uc
-        medium_synth = build_text_generator(settings)
-        agent_port = build_agent_adapter(settings, retriever_uc, text_model=medium_synth)
-        internal_routers = [
-            build_internal_router(embedder=dense_port, retriever=retriever_uc, agent=agent_port)
-        ]
+        hard_synth = build_text_generator(settings)
+        med_override = settings.inference.generation.medium_model
+        medium_synth = (
+            build_text_generator(settings, model_override=med_override)
+            if med_override
+            else hard_synth
+        )
+        agent_instance = build_agent_adapter(settings, retriever_uc, text_model=hard_synth)
+        closers.append(agent_instance.close)
+        agent_port = agent_instance
+        should_mount_internal = (
+            role in ("embedder", "retriever", "agent") or settings.server.expose_internal_in_unified
+        )
+        internal_routers = (
+            [
+                build_internal_router(
+                    embedder=dense_port,
+                    retriever=retriever_uc,
+                    agent=agent_port,
+                    shared_token=settings.security.internal_shared_token,
+                )
+            ]
+            if should_mount_internal
+            else []
+        )
 
     cls_examples = [t for items in settings.classifier.prototypes.values() for t in items]
     classifier = QueryClassifier(
@@ -184,12 +201,6 @@ def build_production_container(
             timeout=settings.classifier.jev_timeout_seconds,
             min_confidence=settings.classifier.jev_min_confidence,
         )
-    semantic_cache = GuardedSemanticCache(
-        version=f"{settings.cache.version}:{settings.embedding.model_name}",
-        similarity_threshold=settings.cache.semantic_threshold,
-        ttl_seconds=settings.cache.ttl_seconds,
-        enabled=settings.cache.backend != "disabled" and settings.cache.semantic_enabled,
-    )
     slo_cfg = settings.ops.slo
     slo_policy = SloPolicy(**slo_cfg.model_dump())
     telemetry = TelemetryAggregator(
@@ -198,7 +209,7 @@ def build_production_container(
         latency_threshold_ms=slo_cfg.latency_threshold_ms,
     )
     answer_uc = AnswerQueryUseCase(
-        cache=_build_cache(settings),
+        cache=exact_cache,
         classifier=classifier,
         dense_embedder=dense_port,
         retriever=retriever_port,
@@ -213,12 +224,40 @@ def build_production_container(
         medium_synthesizer=medium_synth,
         synthesizer_prompt=settings.prompts.get("synthesizer", ""),
         jev_escalation_only=settings.classifier.jev_escalation_only,
+        singleflight_enabled=settings.cache.singleflight_enabled,
+        max_context_tokens=settings.inference.generation.max_context_tokens,
     )
+    closers.append(answer_uc.close)
     chat_uc = ManageChatUseCase(
-        repository=_build_chat_repository(settings),
+        repository=_build_chat_repository(settings, closers),
         answer_use_case=answer_uc,
         default_title=settings.responses.default_session_title,
     )
+
+    def check_readiness() -> dict[str, Any]:
+        corpus_ok = not settings.retriever.graph_expansion.enabled or (
+            settings.paths.law_chunks_path.is_file() and settings.paths.decree_chunks_path.is_file()
+        )
+        qdrant_ok = True
+        if retriever_uc_ref is not None:
+            try:
+                pts = retriever_uc_ref.count_indexed_points()
+                qdrant_ok = pts is None or pts >= 0
+            except Exception:  # noqa: BLE001
+                qdrant_ok = False
+        return {
+            "ready": corpus_ok and qdrant_ok,
+            "corpus_loaded": corpus_ok,
+            "qdrant_ok": qdrant_ok,
+        }
+
+    is_production = settings.server.app_env == "production"
+    langfuse_observer = LangfuseObserverAdapter(
+        public_key=settings.observability.langfuse_public_key,
+        secret_key=settings.observability.langfuse_secret_key,
+        host=settings.observability.langfuse_host,
+    )
+    closers.append(langfuse_observer.flush)
     routers = [
         build_query_router(
             query_use_case=answer_uc,
@@ -226,6 +265,11 @@ def build_production_container(
             query_limit_per_window=settings.security.query_rate_limit_per_minute,
             rate_window_seconds=settings.security.rate_limit_window_seconds,
             web_dir=settings.paths.web_dir,
+            readiness_check=check_readiness,
+            telemetry=telemetry,
+            trusted_proxy_hops=settings.security.trusted_proxy_hops,
+            heartbeat_seconds=settings.server.sse_heartbeat_seconds,
+            trace_observer=langfuse_observer,
         ),
         build_chat_router(
             chat_use_case=chat_uc,
@@ -234,7 +278,12 @@ def build_production_container(
             chat_limit_per_window=settings.security.chat_rate_limit_per_minute,
             rate_window_seconds=settings.security.rate_limit_window_seconds,
         ),
-        build_ops_router(telemetry=telemetry, slo_policy=slo_policy),
+        build_ops_router(
+            telemetry=telemetry,
+            slo_policy=slo_policy,
+            ops_auth_token=settings.security.ops_auth_token,
+            require_auth=is_production,
+        ),
         *internal_routers,
     ]
 
@@ -250,6 +299,9 @@ def build_production_container(
         web_dir=settings.paths.web_dir,
         on_shutdown=shutdown_all,
         telemetry=telemetry,
+        max_concurrent_requests=settings.server.max_concurrent_requests,
+        admission_timeout_seconds=settings.server.admission_timeout_seconds,
+        enable_docs=not is_production,
     )
     return ApplicationContainer(
         http_app=app,

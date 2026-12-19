@@ -41,9 +41,9 @@ data/*_results.json
 data/latency_report.json
 
 # Internal agent instructions & WIP draft notes (never publish)
-AGENTS.md
 CLAUDE.md
 SYSTEM_DESIGN_RULEBOOK.md
+graphify-out/
 docs/architecture/REFACTOR_NOTES.md
 docs/architecture/END_TO_END_DELIVERY.md
 docs/architecture/ENVIRONMENTS_AND_OPERATIONS.md

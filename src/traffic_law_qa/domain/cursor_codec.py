@@ -1,7 +1,9 @@
-"""Opaque keyset pagination cursor encoder validating scope integrity."""
+"""Opaque keyset pagination cursor encoder with optional HMAC-SHA256 signing."""
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import re
 from datetime import datetime
@@ -13,26 +15,56 @@ SESSION_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
 
 
 class CursorCodec:
-    """Encodes keyset pagination cursors preventing cross-endpoint cursor tampering."""
+    """Encode keyset cursors with endpoint scope validation and optional HMAC signature."""
 
     @staticmethod
     def encode(
-        kind: Literal["sessions", "messages"], timestamp: str, tie_breaker: str | int
+        kind: Literal["sessions", "messages"],
+        timestamp: str,
+        tie_breaker: str | int,
+        signing_secret: str | None = None,
     ) -> str:
-        """Serialize a keyset cursor as URL-safe base64 JSON."""
+        """Serialize a keyset cursor as URL-safe base64 JSON with optional HMAC tag."""
         raw = json.dumps([kind, timestamp, tie_breaker], separators=(",", ":")).encode("utf-8")
-        return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+        encoded = base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+        if signing_secret:
+            sig = hmac.new(
+                signing_secret.encode("utf-8"),
+                encoded.encode("ascii"),
+                hashlib.sha256,
+            ).digest()[:16]
+            tag = base64.urlsafe_b64encode(sig).decode("ascii").rstrip("=")
+            return f"{encoded}.{tag}"
+        return encoded
 
     @staticmethod
     def decode(
-        cursor: str, expected_kind: Literal["sessions", "messages"]
+        cursor: str,
+        expected_kind: Literal["sessions", "messages"],
+        signing_secret: str | None = None,
     ) -> tuple[str, str | int]:
-        """Validate cursor structure, scope, timestamp format, tie-breaker type."""
+        """Validate cursor structure, optional HMAC signature, scope, and tie-breaker."""
         if not cursor or len(cursor) > 512:
             raise ValidationError("Invalid pagination cursor")
-        padding = "=" * (-len(cursor) % 4)
+        payload_part = cursor
+        if signing_secret:
+            if "." not in cursor:
+                raise ValidationError("Missing pagination cursor signature")
+            payload_part, provided_tag = cursor.rsplit(".", 1)
+            expected_sig = hmac.new(
+                signing_secret.encode("utf-8"),
+                payload_part.encode("ascii"),
+                hashlib.sha256,
+            ).digest()[:16]
+            expected_tag = base64.urlsafe_b64encode(expected_sig).decode("ascii").rstrip("=")
+            if not hmac.compare_digest(provided_tag, expected_tag):
+                raise ValidationError("Invalid pagination cursor signature")
+        elif "." in cursor:
+            raise ValidationError("Unexpected pagination cursor signature")
+
+        padding = "=" * (-len(payload_part) % 4)
         try:
-            raw = base64.urlsafe_b64decode((cursor + padding).encode("ascii"))
+            raw = base64.urlsafe_b64decode((payload_part + padding).encode("ascii"))
             values = json.loads(raw.decode("utf-8"))
         except (UnicodeError, binascii.Error, json.JSONDecodeError) as exc:
             raise ValidationError("Malformed pagination cursor") from exc
