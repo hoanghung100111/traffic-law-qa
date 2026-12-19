@@ -114,3 +114,64 @@ def test_pii_redaction_masks_vietnamese_identifiers() -> None:
     assert "[REDACTED_PHONE]" in redacted
     assert "[REDACTED_PLATE]" in redacted
     assert "[REDACTED_EMAIL]" in redacted
+
+
+def test_prefix_prompt_redacts_pii_and_litellm_splits_system_user_roles() -> None:
+    from traffic_law_qa.adapters.llm.litellm_generation_adapter import LiteLLMGenerationAdapter
+
+    prompt = LegalAnswerVerifier.build_prefix_cached_prompt(
+        "Bạn là trợ lý pháp lý.",
+        "<statutory_evidence>Điều 7</statutory_evidence>",
+        "Xe biển 59G1-123.45, SĐT 0912345678 vượt đèn đỏ phạt bao nhiêu?",
+    )
+    assert "0912345678" not in prompt
+    assert "59G1-123.45" not in prompt
+
+    messages = LiteLLMGenerationAdapter._split_role_messages(prompt)
+    assert len(messages) == 2
+    assert messages[0]["role"] == "system"
+    assert messages[1]["role"] == "user"
+    assert "<statutory_evidence>" in messages[1]["content"]
+
+
+def test_langfuse_observer_noop_and_redacted_trace_emission() -> None:
+    from traffic_law_qa.adapters.observability.langfuse_observer import LangfuseObserverAdapter
+
+    noop = LangfuseObserverAdapter(public_key="", secret_key="")
+    assert noop.enabled is False
+    noop.record_rag_trace(
+        trace_id="t1",
+        query="test",
+        answer="ok",
+        query_class="simple_legal",
+        citations=(),
+        verified=True,
+        latency_ms=10.0,
+        cache_hit=False,
+    )
+
+    recorded: list[dict[str, object]] = []
+
+    class _FakeLangfuse:
+        def trace(self, **kwargs: object) -> None:
+            recorded.append(kwargs)
+
+        def flush(self) -> None:
+            recorded.append({"flushed": True})
+
+    obs = LangfuseObserverAdapter(client=_FakeLangfuse())
+    assert obs.enabled is True
+    obs.record_rag_trace(
+        trace_id="t2",
+        query="CCCD 079099012345 vượt đèn đỏ",
+        answer="Phạt 4-6 triệu",
+        query_class="complex_legal",
+        citations=("Điều 7 Khoản 7 — 168/2024/NĐ-CP",),
+        verified=True,
+        latency_ms=123.45,
+        cache_hit=False,
+    )
+    obs.flush()
+    assert len(recorded) == 2
+    assert "079099012345" not in str(recorded[0]["input"])
+    assert recorded[1] == {"flushed": True}

@@ -143,12 +143,25 @@ class LiteLLMGenerationAdapter:
         self._last_usage = TokenUsage(source="unavailable")
         return usage
 
+    @staticmethod
+    def _split_role_messages(prompt: str) -> list[dict[str, str]]:
+        """Separate static system rules from untrusted evidence/question roles."""
+        marker = "\n\nVăn bản pháp luật được xác thực:\n"
+        if marker in prompt:
+            sys_part, user_part = prompt.split(marker, 1)
+            if sys_part.strip() and user_part.strip():
+                return [
+                    {"role": "system", "content": sys_part.strip()},
+                    {"role": "user", "content": f"Văn bản pháp luật được xác thực:\n{user_part}"},
+                ]
+        return [{"role": "user", "content": prompt}]
+
     def _build_kwargs(
         self, spec: ModelEndpointSpec, prompt: str, *, stream: bool = False
     ) -> dict[str, Any]:
         kwargs: dict[str, Any] = {
             "model": spec.model_id,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": self._split_role_messages(prompt),
             "timeout": spec.timeout_seconds,
             "max_tokens": spec.max_output_tokens,
             "num_retries": self._retries,
