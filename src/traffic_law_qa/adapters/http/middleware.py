@@ -71,7 +71,22 @@ class SecurityTelemetryMiddleware(BaseHTTPMiddleware):
 
         try:
             content_length = request.headers.get("content-length")
-            if content_length and content_length.isdigit() and int(content_length) > self._max_body:
+            payload_too_large = False
+            if content_length and content_length.isdigit():
+                payload_too_large = int(content_length) > self._max_body
+            elif request.method in ("POST", "PUT", "PATCH"):
+                chunks: list[bytes] = []
+                total_bytes = 0
+                async for chunk in request.stream():
+                    total_bytes += len(chunk)
+                    if total_bytes > self._max_body:
+                        payload_too_large = True
+                        break
+                    chunks.append(chunk)
+                if not payload_too_large:
+                    request._body = b"".join(chunks)
+
+            if payload_too_large:
                 response: Response = JSONResponse(
                     status_code=413,
                     content={"detail": "Request payload exceeds maximum size"},

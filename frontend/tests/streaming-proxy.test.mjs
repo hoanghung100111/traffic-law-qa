@@ -103,6 +103,20 @@ test('BFF /api/query/stream forwards incremental SSE without full buffering and 
   assert.equal(doneStatus, 'verified');
 });
 
+test('BFF /api/query/stream forwards sanitized X-Forwarded-For client IP', async () => {
+  const resp = await fetch(`${base}/api/query/stream`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-forwarded-for': '203.0.113.42',
+    },
+    body: JSON.stringify({ query: 'xe máy vượt đèn đỏ' }),
+  });
+  assert.equal(resp.status, 200);
+  await resp.text();
+  assert.equal(lastHeaders['x-forwarded-for'], '203.0.113.42');
+});
+
 test('chat proxy forwards valid Idempotency-Key header to backend', async () => {
   const sid = '0123456789abcdef0123456789abcdef';
   const resp = await fetch(`${base}/api/chat/sessions/${sid}/messages`, {

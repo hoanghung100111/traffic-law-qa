@@ -34,6 +34,7 @@ def create_http_app(
     telemetry: TelemetryPort | None = None,
     max_concurrent_requests: int = 64,
     admission_timeout_seconds: float = 3.0,
+    enable_docs: bool = True,
 ) -> FastAPI:
     """Construct hardened FastAPI application mapping domain errors to safe HTTP codes."""
 
@@ -48,7 +49,8 @@ def create_http_app(
     app = FastAPI(
         title=title,
         version="1.0.0",
-        docs_url="/docs",
+        docs_url="/docs" if enable_docs else None,
+        openapi_url="/openapi.json" if enable_docs else None,
         redoc_url=None,
         lifespan=lifespan,
     )

@@ -1,6 +1,7 @@
 """Single composition root wiring HTTP application containers across roles."""
 
 import logging
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -250,6 +251,7 @@ def build_production_container(
             "qdrant_ok": qdrant_ok,
         }
 
+    is_production = os.environ.get("APP_ENV", "").strip().lower() == "production"
     routers = [
         build_query_router(
             query_use_case=answer_uc,
@@ -273,6 +275,7 @@ def build_production_container(
             telemetry=telemetry,
             slo_policy=slo_policy,
             ops_auth_token=settings.security.ops_auth_token,
+            require_auth=is_production,
         ),
         *internal_routers,
     ]
@@ -291,6 +294,7 @@ def build_production_container(
         telemetry=telemetry,
         max_concurrent_requests=settings.server.max_concurrent_requests,
         admission_timeout_seconds=settings.server.admission_timeout_seconds,
+        enable_docs=not is_production,
     )
     return ApplicationContainer(
         http_app=app,
