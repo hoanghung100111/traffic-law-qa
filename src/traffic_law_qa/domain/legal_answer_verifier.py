@@ -118,6 +118,16 @@ class LegalAnswerVerifier:
         cleaned = _BOUNDARY_TAG_RE.sub("[REDACTED_BOUNDARY_TAG]", normalized)
         return _INJECTION_PATTERNS.sub("[REDACTED_INSTRUCTION]", cleaned)
 
+    @staticmethod
+    def _order_mitigating_lost_in_middle(
+        chunks: Sequence[RetrievedChunk],
+    ) -> list[RetrievedChunk]:
+        """Place top-2 highest-scored chunks at context boundaries to avoid lost-in-middle."""
+        items = list(chunks)
+        if len(items) < 3:
+            return items
+        return [items[0], *items[2:], items[1]]
+
     @classmethod
     def build_budgeted_synthesis_context(
         cls,
@@ -142,12 +152,15 @@ class LegalAnswerVerifier:
                 parts.append(f"[Câu hỏi con: {sub_question}]\nKhông tìm thấy căn cứ.\n")
                 continue
             parts.append(f"[Câu hỏi con: {sub_question}]")
-            kept_for_q = 0
+            selected: list[RetrievedChunk] = []
             for chunk in chunks:
-                if kept_for_q >= per_question_cap:
+                if len(selected) >= per_question_cap:
                     break
                 if chunk.chunk_id in seen_chunk_ids and len(relevant_chunks) > 1:
                     continue
+                seen_chunk_ids.add(chunk.chunk_id)
+                selected.append(chunk)
+            for chunk in cls._order_mitigating_lost_in_middle(selected):
                 body = cls.sanitize_evidence_text(chunk.text or chunk.text_preview)
                 ref = LegalAnswerFormatter.format_citation(chunk)
                 fine_suffix = ""
@@ -158,12 +171,10 @@ class LegalAnswerVerifier:
                 entry = f"  [{ref} | Hiệu lực: 01/01/2025{fine_suffix}]\n  {body}"
                 if used_chars + len(entry) > char_budget and citations:
                     break
-                seen_chunk_ids.add(chunk.chunk_id)
                 if ref not in citations:
                     citations.append(ref)
                 parts.append(entry)
                 used_chars += len(entry)
-                kept_for_q += 1
             parts.append("")
         parts.append("</statutory_evidence>")
         return "\n".join(parts), tuple(citations)

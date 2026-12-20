@@ -162,6 +162,12 @@ def build_query_router(
             _record_stream("open")
             cancelled = False
             event_iter = _open_event_stream()
+            stream_meta: dict[str, Any] = {
+                "query_class": "",
+                "citations": (),
+                "cache_hit": False,
+            }
+            stream_deltas: list[str] = []
 
             async def _next_event() -> dict[str, object]:
                 return await event_iter.__anext__()
@@ -187,6 +193,31 @@ def build_query_router(
                     ev_type = str(nxt.get("event", "message"))
                     if ev_type == "error":
                         _record_stream("error")
+                    elif ev_type == "metadata":
+                        raw_cites = nxt.get("citations")
+                        stream_meta["query_class"] = str(nxt.get("query_class", ""))
+                        stream_meta["cache_hit"] = bool(nxt.get("cache_hit", False))
+                        stream_meta["citations"] = (
+                            tuple(str(c) for c in raw_cites) if isinstance(raw_cites, list) else ()
+                        )
+                    elif ev_type == "delta" and isinstance(nxt.get("content"), str):
+                        stream_deltas.append(str(nxt["content"]))
+                    elif ev_type == "done":
+                        trace_fn = getattr(trace_observer, "record_rag_trace", None)
+                        if callable(trace_fn):
+                            raw_lat = nxt.get("latency_ms", 0.0)
+                            lat_ms = float(raw_lat) if isinstance(raw_lat, (int, float)) else 0.0
+                            trace_fn(
+                                trace_id=request.headers.get("x-request-id", "") or "query_stream",
+                                query=body.query,
+                                answer="".join(stream_deltas),
+                                query_class=stream_meta["query_class"],
+                                citations=stream_meta["citations"],
+                                verified=str(nxt.get("verification_status", "verified"))
+                                == "verified",
+                                latency_ms=lat_ms,
+                                cache_hit=stream_meta["cache_hit"],
+                            )
                     payload = json.dumps(nxt, ensure_ascii=False)
                     yield f"event: {ev_type}\ndata: {payload}\n\n"
             except asyncio.CancelledError:

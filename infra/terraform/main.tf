@@ -118,6 +118,12 @@ variable "container_concurrency" {
   description = "Explicit per-instance request concurrency tuned for I/O-bound RAG streaming"
 }
 
+variable "cpu_idle" {
+  type        = bool
+  default     = false
+  description = "Disable CPU throttling (false) so async SSE streams and heartbeats never stall"
+}
+
 variable "gemini_api_key_secret_id" {
   type        = string
   default     = "traffic-law-gemini-api-key"
@@ -139,7 +145,31 @@ variable "database_url_secret_id" {
 variable "ops_auth_token_secret_id" {
   type        = string
   default     = ""
-  description = "Optional Secret Manager secret ID guarding /metrics and /ops/diagnostics"
+  description = "Secret Manager secret ID guarding /metrics and /ops/diagnostics (required in prod)"
+}
+
+variable "deepseek_api_key_secret_id" {
+  type        = string
+  default     = ""
+  description = "Optional Secret Manager secret ID storing DEEPSEEK_API_KEY"
+}
+
+variable "dashscope_api_key_secret_id" {
+  type        = string
+  default     = ""
+  description = "Optional Secret Manager secret ID storing DASHSCOPE_API_KEY"
+}
+
+variable "langfuse_public_key_secret_id" {
+  type        = string
+  default     = ""
+  description = "Optional Secret Manager secret ID storing LANGFUSE_PUBLIC_KEY"
+}
+
+variable "langfuse_secret_key_secret_id" {
+  type        = string
+  default     = ""
+  description = "Optional Secret Manager secret ID storing LANGFUSE_SECRET_KEY"
 }
 
 data "google_compute_network" "selected" {
@@ -172,6 +202,21 @@ resource "google_secret_manager_secret_iam_member" "qdrant_secret_access" {
 
 resource "google_secret_manager_secret_iam_member" "database_secret_access" {
   secret_id = var.database_url_secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.runtime_sa.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "optional_secret_access" {
+  for_each = toset([
+    for s in [
+      var.ops_auth_token_secret_id,
+      var.deepseek_api_key_secret_id,
+      var.dashscope_api_key_secret_id,
+      var.langfuse_public_key_secret_id,
+      var.langfuse_secret_key_secret_id,
+    ] : s if s != ""
+  ])
+  secret_id = each.value
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.runtime_sa.email}"
 }
@@ -226,7 +271,7 @@ resource "google_cloud_run_v2_service" "api" {
       image = local.image_uri
 
       resources {
-        cpu_idle          = true
+        cpu_idle          = var.cpu_idle
         startup_cpu_boost = true
         limits = {
           cpu    = var.embedding_provider == "local_torch" ? "2" : "1"
@@ -234,6 +279,10 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
+      env {
+        name  = "APP_ENV"
+        value = "production"
+      }
       env {
         name  = "DEPLOYMENT_MODE"
         value = "unified"
@@ -322,6 +371,27 @@ resource "google_cloud_run_v2_service" "api" {
           secret_key_ref {
             secret  = var.database_url_secret_id
             version = "latest"
+          }
+        }
+      }
+
+      dynamic "env" {
+        for_each = {
+          for k, v in {
+            OPS_AUTH_TOKEN      = var.ops_auth_token_secret_id
+            DEEPSEEK_API_KEY    = var.deepseek_api_key_secret_id
+            DASHSCOPE_API_KEY   = var.dashscope_api_key_secret_id
+            LANGFUSE_PUBLIC_KEY = var.langfuse_public_key_secret_id
+            LANGFUSE_SECRET_KEY = var.langfuse_secret_key_secret_id
+          } : k => v if v != ""
+        }
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value
+              version = "latest"
+            }
           }
         }
       }

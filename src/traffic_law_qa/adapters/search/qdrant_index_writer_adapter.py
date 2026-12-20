@@ -13,6 +13,7 @@ from qdrant_client.models import (
     DeleteAliasOperation,
     Distance,
     Modifier,
+    PayloadSchemaType,
     PointStruct,
     ScalarQuantization,
     ScalarQuantizationConfig,
@@ -87,8 +88,25 @@ class QdrantIndexWriterAdapter:
 
         try:
             self._client.create_collection(**create_kwargs)
+            self._ensure_payload_indexes()
         except Exception as exc:  # noqa: BLE001
             raise DependencyUnavailableError("Failed creating Qdrant collection") from exc
+
+    def _ensure_payload_indexes(self) -> None:
+        """Initialize statutory metadata payload indexes before bulk vector ingestion."""
+        create_idx = getattr(self._client, "create_payload_index", None)
+        if not callable(create_idx):
+            return
+        for field_name, schema in (
+            ("loai_van_ban", PayloadSchemaType.KEYWORD),
+            ("so_hieu", PayloadSchemaType.KEYWORD),
+            ("dieu_so", PayloadSchemaType.INTEGER),
+        ):
+            create_idx(
+                collection_name=self._collection,
+                field_name=field_name,
+                field_schema=schema,
+            )
 
     def write_batch(self, records: Sequence[IndexRecord]) -> None:
         """Upsert a validated batch of IndexRecords into Qdrant."""
