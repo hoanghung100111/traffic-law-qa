@@ -207,3 +207,48 @@ def test_verifier_catches_cross_article_vehicle_fine_swap() -> None:
     )
     assert accurate.verified is True
     assert accurate.ungrounded_vehicle_swaps == ()
+
+
+def test_lost_in_the_middle_context_ordering_places_top2_at_edges() -> None:
+    chunks = [
+        RetrievedChunk(
+            chunk_id=f"c{i}",
+            score=1.0 - i * 0.1,
+            loai_van_ban="nghi_dinh",
+            so_hieu="168/2024/NĐ-CP",
+            dieu_so=i + 1,
+            khoan_so=1,
+            text=f"Nội dung điều {i + 1}",
+        )
+        for i in range(4)
+    ]
+    ctx, _ = LegalAnswerVerifier.build_budgeted_synthesis_context(
+        {"q": chunks}, difficulty=None, max_input_tokens=2000
+    )
+    pos_1 = ctx.index("Nội dung điều 1")
+    pos_2 = ctx.index("Nội dung điều 2")
+    pos_3 = ctx.index("Nội dung điều 3")
+    pos_4 = ctx.index("Nội dung điều 4")
+    assert pos_1 < pos_3 < pos_4 < pos_2
+
+
+def test_qdrant_index_writer_creates_payload_indexes_before_bulk_upload() -> None:
+    from traffic_law_qa.adapters.search.qdrant_index_writer_adapter import (
+        QdrantIndexWriterAdapter,
+    )
+
+    indexed_fields: list[str] = []
+
+    class _FakeQdrant:
+        def collection_exists(self, _name: str) -> bool:
+            return False
+
+        def create_collection(self, **_kwargs: object) -> None:
+            return None
+
+        def create_payload_index(self, *, field_name: str, **_kwargs: object) -> None:
+            indexed_fields.append(field_name)
+
+    writer = QdrantIndexWriterAdapter(client=_FakeQdrant(), collection="shadow_v1")
+    writer.create_fresh_collection(dimension=1024)
+    assert indexed_fields == ["loai_van_ban", "so_hieu", "dieu_so"]
